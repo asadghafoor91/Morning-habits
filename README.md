@@ -1,1 +1,14 @@
-# Morning-habits
+# Morning
+
+A one-page tracker for a five-habit morning. No login, no server, no tracking.
+History is stored only on the phone; use **Total → Back up my history** to keep a copy elsewhere.
+
+- `index.html` – the whole app
+- `sw.js` – lets it open instantly and offline
+- `manifest.webmanifest`, `icon-*.png` – home-screen name and icon
+
+To put it online: repository **Settings → Pages → Deploy from a branch → main → / (root)**.
+
+## Credits
+
+- Inter typeface: The Inter Project Authors, SIL Open Font License 1.1. https://github.com/rsms/inter
