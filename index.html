@@ -84,8 +84,7 @@ header span{color:var(--soft);white-space:nowrap}
 .day.now{border-color:var(--edge);background:var(--panel)}
 .missed{display:block;color:var(--red);font-size:15px;font-weight:600;margin-top:8px}
 .nudge{display:block;background:var(--panel);border-radius:16px;box-shadow:inset 0 0 0 1.5px var(--gold);padding:8px 14px;font-size:15px;font-weight:600;margin-top:8px;margin-right:4px}
-.jot{display:block;font-size:15px;margin-top:8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.jot.add{color:var(--link);font-weight:600}
+.jot{color:var(--link);font-weight:600;display:block;font-size:15px;margin-top:8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
 /* floating glass: timer and tabs */
 #foot{position:absolute;z-index:2;left:0;right:0;bottom:0;display:grid;gap:8px;justify-items:center;pointer-events:none;
@@ -113,10 +112,6 @@ header span{color:var(--soft);white-space:nowrap}
 .mid{text-align:center}
 .mid strong{font-size:19px;font-weight:600}
 .hint{font-size:13px;color:var(--soft);text-align:center;margin:0 0 16px}
-.field{display:block;margin:10px 0}
-.field span{display:block;font-size:15px;margin-bottom:4px}
-.field{padding:0 4px}
-.field input{width:100%;height:50px;border-radius:18px;border:1.5px solid rgba(110,78,36,.6);background:rgba(255,255,255,.6);padding:0 16px;font-size:17px}
 .allset{text-align:center}
 .allset strong{display:block;font-size:19px;font-weight:600}
 .allset span{color:var(--soft)}
@@ -128,6 +123,42 @@ nav button{position:relative;flex:1;min-height:46px;border-radius:24px;font-size
 nav button[aria-current=page]{color:var(--ink)}
 .typing nav{display:none}
 nav i{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--red);margin-left:6px;vertical-align:middle}
+
+/* ticking something off */
+#top{display:flex;align-items:center;gap:8px;background:var(--panel);border-radius:24px;box-shadow:inset 0 0 0 1.5px var(--gold);padding:8px;min-height:68px}
+#top+#run:not([hidden]){margin-top:0}
+#top:not([hidden])+#run{margin-top:16px}
+.tickoff{flex:1;min-width:0;display:flex;align-items:center;gap:12px;text-align:left;padding:2px 4px}
+.tickoff .ring{flex:none;width:48px;height:48px}
+.tickoff .ring svg{width:28px;height:28px}
+.tickoff strong{display:block;font-size:19px;font-weight:600;line-height:1.25}
+.tickoff small{display:block;font-size:13px;color:var(--soft);line-height:1.3}
+.notdone{flex:none;min-height:48px;padding:0 10px;font-size:13px;color:var(--soft)}
+.beckon,.wait .ring{animation:beckon 1.6s ease-out infinite}
+@keyframes beckon{from{box-shadow:0 0 0 0 rgba(245,178,26,.75)}to{box-shadow:0 0 0 12px rgba(245,178,26,0)}}
+.spark{position:fixed;z-index:9;width:8px;height:8px;border-radius:50%;pointer-events:none}
+.pages{flex:1;display:flex;align-items:center;justify-content:space-between;gap:8px;padding-left:8px;font-size:17px;font-weight:600}
+.pages input{width:84px;height:50px;border-radius:18px;border:1.5px solid rgba(110,78,36,.6);background:#fff;text-align:center;font-size:19px}
+.slim{flex:none;padding:0 20px;min-height:50px}
+.typing #run{display:none}
+
+/* order and sound */
+.prefs{display:block;width:100%;margin-top:16px}
+#prefs{width:100%;max-width:520px;max-height:92%;margin:auto auto 0;border:0;border-radius:32px 32px 0 0;background:var(--bg);color:var(--ink);padding:24px 16px max(calc(env(safe-area-inset-bottom) + 4px),16px);overflow-y:auto;overscroll-behavior:contain}
+#prefs::backdrop{background:rgba(38,21,6,.5)}
+#prefs .note{margin-bottom:8px}
+#order{list-style:none;padding:0;background:var(--panel);border-radius:24px;overflow:hidden;margin-bottom:24px}
+#order li{position:relative;display:flex;align-items:center;height:52px;padding-left:16px;background:var(--panel);transition:transform .18s;-webkit-user-select:none;user-select:none}
+#order li+li{border-top:1px solid var(--line)}
+#order li.held{z-index:1;transition:none;box-shadow:0 6px 18px rgba(110,66,8,.3);background:#fff}
+#order .num{width:24px;color:var(--soft)}
+#order strong{flex:1;font-size:17px;font-weight:600}
+.grip{width:60px;height:52px;display:grid;place-items:center;color:var(--soft);touch-action:none;cursor:grab}
+.grip svg{width:20px;height:14px}
+#usual{display:block;min-height:44px;margin:-16px auto 8px;color:var(--link);font-weight:600}
+#sounds{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:24px}
+#sounds button{min-height:48px;border-radius:24px;background:var(--panel);font-weight:600}
+#sounds button[aria-pressed=true]{background:var(--gold);box-shadow:inset 0 0 0 1.5px var(--edge)}
 
 /* full-screen picture */
 .places img,.banner{cursor:pointer}
@@ -173,14 +204,14 @@ details[open] summary::after{content:"Hide"}
 .stack{display:grid;gap:8px;margin:8px 0}
 .name small{white-space:nowrap}
 @media (max-width:350px){.cols span,.top b{width:62px}.cols span+span,.top b+b{width:44px}.places p{font-size:11px}}
-@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
 <body>
 <div id="app">
   <main id="main"></main>
   <div id="foot">
-  <section id="dock" aria-label="Timer"></section>
+  <section id="dock" aria-label="Timer"><div id="top" hidden></div><div id="run"></div></section>
   <nav>
     <button id="tabToday">Today</button>
     <button id="tabStats">Total</button>
@@ -191,6 +222,16 @@ details[open] summary::after{content:"Hide"}
     <div id="frame"></div>
     <div class="foot"><p id="picHint" role="status"></p><button class="big" id="savePic">Save picture</button></div>
   </dialog>
+  <dialog id="prefs" aria-label="Order and sound">
+    <h2>Order</h2>
+    <p class="note">Drag the lines on the right to move a habit.</p>
+    <ol id="order"></ol>
+    <button id="usual">Back to the usual order</button>
+    <h2>Sound when a timer ends</h2>
+    <p class="note">Tap one to hear it.</p>
+    <div id="sounds"></div>
+    <button class="big" id="closePrefs">Done</button>
+  </dialog>
   <input id="file" type="file" accept=".json,application/json,text/plain" hidden>
 </div>
 <script>
@@ -198,12 +239,13 @@ details[open] summary::after{content:"Hide"}
 const HABITS=[
   {id:'journal',  name:'Journaling',min:10,short:2,who:'I am a writer and reflector',say:'Writing makes you a better thinker and a better problem solver.'},
   {id:'checklist',name:'Checklist', min:10,short:3,who:'I make lists and I control my days',say:'Checklists help you control the day.'},
-  {id:'reading',  name:'Reading',   min:30,short:10,who:'I am a reader',say:'How fun is it that I get to read!'},
   {id:'ai',       name:'AI',        min:30,short:10,who:'I harness AI to become 100x my impact on my goals',extra:'build or do something',
     say:'History favors the brave, history favors those who learn to wield the frontier technologies of their time.'},
+  {id:'reading',  name:'Reading',   min:30,short:10,who:'I am a reader',say:'How fun is it that I get to read!'},
   {id:'meditate', name:'Meditation',min:10,short:5,who:'I am a meditator who controls their attention',say:'Attention is all I have.'}
 ];
-const KEY='morning-habits', NUDGE_DAYS=14;
+const KEY='morning-habits', NUDGE_DAYS=14, USUAL=HABITS.map(h=>h.id);
+const arrange=()=>{const o=db.order||USUAL;HABITS.sort((a,b)=>o.indexOf(a.id)-o.indexOf(b.id));};   // the user's own order
 const $=s=>document.querySelector(s);
 const byId=id=>HABITS.find(h=>h.id===id);
 
@@ -222,7 +264,7 @@ const counts=k=>toDate(k).getDay()<=4;            // Sunday(0) to Thursday(4)
 
 /* ---------- storage: main copy + second copy ---------- */
 let db, warn='', mirrorReady=false;
-const fresh=()=>({v:1,since:today(),log:{},session:null,short:null,lastBackup:0});
+const fresh=()=>({v:1,since:today(),log:{},session:null,short:null,lastBackup:0,order:null,sound:null,todo:[]});   // todo: finished, waiting to be ticked
 const isObj=o=>o&&typeof o==='object'&&!Array.isArray(o);
 function clean(raw){                               // accept only well-formed data
   if(!isObj(raw)||!isObj(raw.log)) throw new Error('not a backup');
@@ -241,6 +283,10 @@ function clean(raw){                               // accept only well-formed da
   out.short=okDay(raw.short)?raw.short:null;
   const s=raw.session;
   if(isObj(s)&&byId(s.id)&&okDay(s.date)&&s.dur>0&&s.endAt>0) out.session={id:s.id,date:s.date,dur:s.dur,endAt:s.endAt};
+  if(Array.isArray(raw.order)&&raw.order.length===USUAL.length&&USUAL.every(x=>raw.order.includes(x))) out.order=raw.order;
+  if(typeof raw.sound==='string'&&Object.hasOwn(SOUNDS,raw.sound)) out.sound=raw.sound;
+  if(Array.isArray(raw.todo)) for(const t of raw.todo)
+    if(isObj(t)&&byId(t.id)&&okDay(t.date)&&t.min>0&&!out.log[t.date]?.[t.id]?.done&&!out.todo.some(x=>x.id===t.id&&x.date===t.date)) out.todo.push({id:t.id,date:t.date,min:+t.min});
   return out;
 }
 function merge(into,from){                         // never deletes: the newest entry wins
@@ -250,6 +296,7 @@ function merge(into,from){                         // never deletes: the newest 
     if(!mine||e.at>mine.at) (into.log[k]??={})[id]=e;
   }
   into.lastBackup=Math.max(into.lastBackup,from.lastBackup);
+  into.order??=from.order;into.sound??=from.sound;
 }
 function load(){
   try{const t=localStorage.getItem(KEY); if(t) return clean(JSON.parse(t));}
@@ -275,10 +322,10 @@ async function rescue(hadMain){                    // main copy missing? bring b
   let safe=true;
   if(!hadMain){
     try{const t=await idb('readonly',s=>s.get('db'));
-      if(t){const old=clean(JSON.parse(t)); merge(db,old); if(!db.session) db.session=old.session;}
+      if(t){const old=clean(JSON.parse(t)); merge(db,old);arrange(); if(!db.session) db.session=old.session; if(!db.todo.length) db.todo=old.todo;}
     }catch(e){safe=e instanceof SyntaxError||e.message==='not a backup';}
   }
-  if(safe){mirrorReady=true;save();settle();if(!ui.edit) render();}
+  if(safe){mirrorReady=true;save();settle();render();}
 }
 
 /* ---------- log ---------- */
@@ -287,10 +334,13 @@ const isDone=(k,id)=>!!entry(k,id)?.done;
 const lengthOf=h=>db.short===today()?h.short:h.min;
 function mark(k,id,min){
   const e=(db.log[k]??={})[id]??={note:'',pages:0};
-  e.done=true;e.min=min;e.at=Date.now();save();
+  e.done=true;e.min=min;e.at=Date.now();
+  db.todo=db.todo.filter(t=>t.id!==id||t.date!==k);save();
 }
-const nextAfter=(id,k=today())=>HABITS.slice(HABITS.findIndex(h=>h.id===id)+1).find(h=>!isDone(k,h.id));
-const firstOpen=()=>HABITS.find(h=>!isDone(today(),h.id));
+const waiting=(k,id)=>db.todo.find(t=>t.id===id&&t.date===k);
+const isOpen=(k,id)=>!isDone(k,id)&&!waiting(k,id);
+const nextAfter=(id,k=today())=>HABITS.slice(HABITS.findIndex(h=>h.id===id)+1).find(h=>isOpen(k,h.id));
+const firstOpen=()=>HABITS.find(h=>isOpen(today(),h.id));
 
 /* Misses in a row up to yesterday. Only counting days can be missed. */
 function misses(id){
@@ -310,35 +360,53 @@ function lastBreak(done){
 }
 
 /* ---------- timer: stores the finish time, so a locked phone can't slow it ---------- */
-const ui={tab:'today',edit:null,span:'All'};
+const ui={tab:'today',span:'All',just:null,pages:null};   // just: ticked a moment ago; pages: day whose page count is open
 let lock=null,lockState='',audio=null;
 const left=s=>Math.max(0,s.endAt-Date.now());
-function start(h){
-  const dur=lengthOf(h)*6e4;
-  db.session={id:h.id,date:today(),dur,endAt:Date.now()+dur};
-  ui.edit=null;save();stayAwake();render();
-  $('.habit.active')?.scrollIntoView({block:'nearest'});
+function begin(h,at=Date.now(),date=today()){const dur=lengthOf(h)*6e4;db.session={id:h.id,date,dur,endAt:at+dur};}
+const showActive=()=>$('.habit.active')?.scrollIntoView({block:'nearest'});
+function refresh(){save();stayAwake();render();showActive();}
+function start(h){begin(h);refresh();}
+function cancel(){db.session=null;refresh();}      // stop, no vote
+function spent(){const s=db.session;return Math.max(1,Math.round((s.dur-left(s))/6e4));}   // minutes actually done
+function moveOn(at){                               // the next habit starts by itself
+  const s=db.session,n=nextAfter(s.id,s.date);
+  db.session=null;if(n) begin(n,at,s.date);
 }
-function cancel(){db.session=null;save();stayAwake();render();}          // stop, no vote
-function saveNow(){                                // done early: keep the minutes actually spent
-  const s=db.session;finish(Math.max(1,Math.round((s.dur-left(s))/6e4)),false);render();
-}
-function skip(){
-  const n=nextAfter(db.session.id,db.session.date);
-  db.session=null;
-  if(n) start(n); else cancel();
-}
-function finish(min,onTime){                       // current habit is done, wait for a tap
-  const s=db.session; db.session=null;
-  mark(s.date,s.id,min);stayAwake();
-  if(onTime) chime();
-  if(ui.edit) ui.edit.chain=true;                  // don't interrupt someone typing
-  else ui.edit={id:s.id,date:s.date,chain:true};
-}
+function saveNow(){const s=db.session;db.todo.push({id:s.id,date:s.date,min:spent()});moveOn();refresh();}
+function skip(){moveOn();refresh();}
+/* Runs on every beat and whenever the app is reopened. If the phone was locked, the
+   following habits started on time too, so this catches up through all of them. */
 function settle(){                                 // returns true if something changed
-  const s=db.session;if(!s) return false;
-  if(s.endAt<=Date.now()){finish(Math.round(s.dur/6e4),Date.now()-s.endAt<4000);return true;}
-  return false;
+  let s,changed=false,ring=false;
+  while((s=db.session)&&s.endAt<=Date.now()){
+    const onTime=Date.now()-s.endAt<4000;
+    if(isOpen(s.date,s.id)) db.todo.push({id:s.id,date:s.date,min:Math.round(s.dur/6e4)});
+    if(onTime||s.date===today()) moveOn(s.endAt); else db.session=null;
+    changed=true;ring||=onTime;
+  }
+  if(changed){save();stayAwake();if(ring) chime();}
+  return changed;
+}
+/* The reward: the vote lands only when the user ticks it off. */
+function tickOff(t){
+  mark(t.date,t.id,t.min);
+  const just=ui.just=t;
+  if(t.id==='reading') ui.pages=t.date;
+  render();celebrate($('#top .ring'));
+  setTimeout(()=>{if(ui.just===just){ui.just=null;render();}},1500);
+}
+function celebrate(ring){
+  tap();if(!ring||matchMedia('(prefers-reduced-motion:reduce)').matches) return;
+  ring.animate([{transform:'scale(.6)'},{transform:'scale(1.28)',offset:.45},{transform:'scale(1)'}],{duration:420,easing:'ease-out'});
+  ring.querySelector('path').animate([{strokeDasharray:24,strokeDashoffset:24},{strokeDasharray:24,strokeDashoffset:0}],{duration:320,easing:'ease-out'});
+  const b=ring.getBoundingClientRect();
+  for(let i=0;i<16;i++){
+    const a=i/16*Math.PI*2,d=38+(i%3)*16,p=el('i',{class:'spark'});
+    p.style.cssText='left:'+(b.left+b.width/2-4)+'px;top:'+(b.top+b.height/2-4)+'px;background:'+['#F5B21A','#C8452B','#7F4203','#FFF6DC'][i%4];
+    document.body.append(p);
+    p.animate([{transform:'none',opacity:1},{transform:`translate(${Math.cos(a)*d}px,${Math.sin(a)*d+14}px) scale(.3)`,opacity:0}],{duration:650+(i%4)*90,easing:'cubic-bezier(.1,.7,.3,1)'}).onfinish=()=>p.remove();
+  }
 }
 async function stayAwake(){
   const want=!!db.session&&document.visibilityState==='visible';
@@ -356,19 +424,48 @@ function wakeAudio(){                              // iPhones only allow sound a
   try{audio??=new (window.AudioContext||window.webkitAudioContext)();
     if(audio.state!=='running') audio.resume().catch(()=>{});}catch(e){}
 }
+/* Sounds are built from notes, so there are no files to download.
+   Each: [start seconds, pitch], and a tone made of [pitch multiple, loudness, seconds to fade]. */
+const BELL=[[1,1,2.6],[2,.45,1.6],[3.01,.22,.9],[4.2,.1,.5]],WOOD=[[1,1,.55],[3.98,.28,.14],[9.1,.07,.05]],
+  PLUCK=[[1,1,1.5],[2,.4,.9],[3,.2,.55],[4,.1,.35]],BOWL=[[1,.8,5],[1.004,.6,5],[2.71,.42,3.2],[2.722,.3,3.2],[5.2,.14,1.6]];
+const SOUNDS={
+  bowl:{name:'Singing bowl',tone:BOWL,soft:.03,notes:[[0,294]]},
+  bells:{name:'Soft bells',tone:BELL,soft:.008,notes:[[0,659.3],[.5,523.3]]},
+  marimba:{name:'Marimba',tone:WOOD,soft:.003,notes:[[0,392],[.16,523.3],[.32,659.3],[.56,784]]},
+  harp:{name:'Harp',tone:PLUCK,soft:.004,notes:[[0,392],[.11,440],[.22,523.3],[.33,587.3],[.44,659.3],[.6,784]]},
+  gong:{name:'Deep gong',tone:[[1,.9,4.5],[1.48,.5,3.4],[2.03,.55,3.8],[2.76,.3,2.2],[3.9,.16,1.2]],soft:.05,notes:[[0,233]]},
+  none:{name:'No sound',tone:[],soft:0,notes:[]}
+};
+const soundId=()=>db.sound||'bowl';
+let room=null;                                     // a little echo, so notes sound like a real room
+function play(ctx,{tone,soft,notes},loud){
+  if(room?.context!==ctx){
+    const n=Math.floor(ctx.sampleRate*1.8),buf=ctx.createBuffer(2,n,ctx.sampleRate);
+    for(let c=0;c<2;c++){const d=buf.getChannelData(c);for(let i=0;i<n;i++) d[i]=(Math.random()*2-1)*(1-i/n)**3;}
+    room=ctx.createConvolver();room.buffer=buf;
+    const wet=ctx.createGain();wet.gain.value=.22;room.connect(wet).connect(ctx.destination);
+  }
+  const out=ctx.createGain();out.gain.value=loud;out.connect(ctx.destination);out.connect(room);
+  const now=ctx.currentTime+.05;
+  for(const [at,pitch] of notes) for(const [mult,level,fade] of tone){
+    const t=now+at,o=ctx.createOscillator(),g=ctx.createGain();
+    o.frequency.value=pitch*mult;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(level,t+soft);
+    g.gain.exponentialRampToValueAtTime(.0005,t+soft+fade);o.connect(g).connect(out);o.start(t);o.stop(t+soft+fade+.05);
+  }
+}
+let quiet=0;
 async function chime(){
-  if(!audio) return;
+  if(!audio||soundId()==='none') return;
   const as=navigator.audioSession;
   try{
-    if(as) as.type='playback';
+    if(as) as.type='playback';                     // so it can be heard with the phone on silent
     if(audio.state!=='running') await audio.resume();
-    [523.25,659.25,783.99].forEach((f,i)=>{
-      const t=audio.currentTime+.05+i*.45,o=audio.createOscillator(),g=audio.createGain();
-      o.frequency.value=f;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.35,t+.03);
-      g.gain.exponentialRampToValueAtTime(.001,t+2);o.connect(g).connect(audio.destination);o.start(t);o.stop(t+2.1);
-    });
+    play(audio,SOUNDS[soundId()],.32);
   }catch(e){}
-  if(as) setTimeout(()=>{try{as.type='auto';}catch(e){}},3500);
+  if(as){clearTimeout(quiet);quiet=setTimeout(()=>{try{as.type='auto';}catch(e){}},6000);}
+}
+function tap(){                                    // the small "pop" when something is ticked off
+  if(audio&&soundId()!=='none') try{play(audio,{tone:WOOD,soft:.002,notes:[[0,784],[.08,1174.7]]},.22);}catch(e){}
 }
 
 /* ---------- drawing ---------- */
@@ -391,7 +488,7 @@ function render(){
   m.replaceChildren(...(ui.tab==='today'?viewToday():viewStats()));
   m.scrollTop=same?y:0;
   const stats=ui.tab==='stats';
-  $('#dock').hidden=stats&&!db.session&&!ui.edit;
+  $('#dock').hidden=stats&&!db.session&&!db.todo.length&&!ui.just;
   drawDock();
   for(const [id,on] of [['#tabToday',!stats],['#tabStats',stats]]) on?$(id).setAttribute('aria-current','page'):$(id).removeAttribute('aria-current');
   $('nav').className=stats?'stats':'';
@@ -417,69 +514,106 @@ function viewToday(){
           el('b',{class:'num all','aria-label':plural(v,'vote')+' in total'},v.toLocaleString('en'))),
         el('span',{class:'who'},h.who),el('span',{class:'say'},h.say),week,
         red&&el('span',{class:'missed'},'Missed '+miss.n+' in a row. Start again today.'),
-        miss.n===1&&el('span',{class:'nudge'},'You missed it '+(miss.last===addDays(k,-1)?'yesterday':'on '+toDate(miss.last).toLocaleDateString('en-GB',{weekday:'long'}))+', don’t miss it again. You’ve got this. I love you.'),
-        done&&el('span',{class:'jot'+(e.note?'':' add')},e.note||'Add proof')];
+        miss.n===1&&el('span',{class:'nudge'},'You missed it '+(miss.last===addDays(k,-1)?'yesterday':'on '+toDate(miss.last).toLocaleDateString('en-GB',{weekday:'long'}))+'. You’ve got this. I love you.'),
+        done&&h.id==='reading'&&el('span',{class:'jot'},e.pages?plural(e.pages,'page')+' read':'Add pages')];
       const check=el('button',{class:'check','aria-pressed':String(done),'aria-label':h.name+' done',onclick:()=>tapCheck(h)});
       check.innerHTML='<span class="ring">'+tick+'</span>';
-      return el('li',{class:'habit'+(done?' done':'')+(red?' red':'')+(db.session?.id===h.id?' active':''),'data-id':h.id},check,
-        done?el('button',{class:'body',onclick:()=>{ui.edit={id:h.id,date:k};render();}},...inside):el('div',{class:'body'},...inside));
-    }))
+      return el('li',{class:'habit'+(done?' done':'')+(red?' red':'')+(db.session?.id===h.id?' active':'')+(waiting(k,h.id)?' wait':''),'data-id':h.id},check,
+        done&&h.id==='reading'?el('button',{class:'body',onclick:()=>{ui.pages=k;render();$('#pages')?.focus();}},...inside):el('div',{class:'body'},...inside));
+    })),
+    el('button',{class:'plain prefs',onclick:openPrefs},'Change order or sound')
   ].filter(Boolean);
 }
 function tapCheck(h){
-  const k=today(),s=db.session;
-  if(isDone(k,h.id)){                              // tap again to undo; the note is kept
+  const k=today(),s=db.session,w=waiting(k,h.id);
+  if(isDone(k,h.id)){                              // tap again to undo; pages are kept
     const e=entry(k,h.id);e.done=false;e.at=Date.now();save();
-    if(ui.edit?.id===h.id) ui.edit=null;
-  }else if(s?.id===h.id&&s.date===k){              // finished before the timer did
-    saveNow();return;
-  }else{
-    mark(k,h.id,lengthOf(h));
-    ui.edit={id:h.id,date:k};
+    if(h.id==='reading') ui.pages=null;
+    if(ui.just?.id===h.id) ui.just=null;
+    render();return;
   }
-  render();
+  const running=s?.id===h.id&&s.date===k;
+  mark(k,h.id,w?w.min:running?spent():lengthOf(h));
+  if(h.id==='reading') ui.pages=k;
+  if(running){moveOn();save();stayAwake();}        // finished before the timer did
+  render();celebrate($(`[data-id=${h.id}] .ring`));
+}
+function ringed(cls){const s=el('span',{class:'ring '+cls});s.innerHTML=tick;return s;}
+/* Top of the card: something to tick off, or the page count. The timer below keeps running. */
+function drawTop(){
+  const box=$('#top'),typing=document.activeElement?.id==='pages';
+  const j=ui.just,t=db.todo[0],p=ui.pages&&isDone(ui.pages,'reading')?ui.pages:null;
+  const what=typing&&p?'pages':j?'just':t?'todo':p?'pages':'',it=j||t;
+  const key=what&&what+(what==='pages'?p:it.id+it.date+db.todo.length);
+  box.hidden=!what;
+  if(box.dataset.key===key) return !!what;         // leave the keyboard alone while typing
+  box.dataset.key=key;
+  if(what==='pages'){
+    const e=entry(p,'reading'),close=()=>{input.blur();ui.pages=null;render();};
+    const input=el('input',{id:'pages',type:'text',inputmode:'numeric',maxlength:4,autocomplete:'off',placeholder:'0',
+      oninput:ev=>{ev.target.value=ev.target.value.replace(/\D/g,'');e.pages=+ev.target.value||0;e.at=Date.now();save();},
+      onkeydown:ev=>{if(ev.key==='Enter') close();}});
+    input.value=e.pages||'';
+    box.replaceChildren(el('label',{class:'pages'},el('span',{},'Pages read'),input),el('button',{class:'plain slim',onclick:close},'Done'));
+  }else if(what){
+    const h=byId(it.id),more=db.todo.length-1,day=it.date===today()?'':' · '+nice(it.date);
+    box.replaceChildren(...(what==='just'
+      ?[el('p',{class:'tickoff done',role:'status'},ringed(''),el('span',{},el('strong',{},h.name+' done'),el('small',{},'That’s vote number '+votesFor(h.id).toLocaleString('en')+'.')))]
+      :[el('button',{class:'tickoff',onclick:()=>tickOff(t)},ringed('beckon'),el('span',{},el('strong',{},h.name),el('small',{},'Tap to tick it off'+(more?' · '+more+' more':'')+day))),
+        el('button',{class:'notdone',onclick:()=>{db.todo.shift();save();render();}},'Not done')]));
+  }else box.replaceChildren();
+  return !!what;
 }
 function drawDock(){
-  const d=$('#dock'),s=db.session,x=ui.edit;
-  d.className=s||x||!firstOpen()?'card':'';
-  if(x){
-    const h=byId(x.id),e=entry(x.date,x.id),next=x.chain&&x.date===today()&&nextAfter(x.id);
-    const put=(f,v)=>{e[f]=v;e.at=Date.now();save();};
-    const close=()=>{ui.edit=null;render();};
-    const note=el('input',{type:'text',maxlength:200,enterkeyhint:'done',autocomplete:'off',
-      oninput:ev=>put('note',ev.target.value),onkeydown:ev=>{if(ev.key==='Enter') ev.target.blur();}});
-    note.value=e.note;
-    let pages=null;
-    if(h.id==='reading'){
-      pages=el('input',{type:'text',inputmode:'numeric',maxlength:4,autocomplete:'off',
-        oninput:ev=>{ev.target.value=ev.target.value.replace(/\D/g,'');put('pages',+ev.target.value||0);}});
-      pages.value=e.pages||'';
-    }
-    d.replaceChildren(
-      el('p',{class:'mid'},el('strong',{},h.name+' done'),el('span',{class:'who'},'A vote for “'+h.who+'”')),
-      ...(pages?[el('label',{class:'field'},el('span',{},'Pages read today (optional)'),pages)]:[]),
-      el('label',{class:'field'},el('span',{},'What’s the proof? (optional)'),note),
-      next?el('div',{class:'pair'},el('button',{class:'plain',onclick:close},'Not now'),
-          el('button',{class:'big',onclick:()=>start(next)},'Start '+next.name+' · '+lengthOf(next)+' min'))
-        :el('button',{class:'big',onclick:close},s?'Back to timer':'Done'));
-    return;
-  }
+  const d=$('#dock'),s=db.session,k=today(),run=$('#run'),top=drawTop();
+  const h=firstOpen(),short=db.short===k,open=HABITS.filter(x=>isOpen(k,x.id)),all=HABITS.every(x=>isDone(k,x.id));
+  d.className=s||top||all?'card':'';
+  run.hidden=!s&&!h&&!all;
   if(s){
     const h=byId(s.id);
-    d.replaceChildren(el('p',{class:'mid'},el('strong',{},h.name+(h.extra?': '+h.extra:'')),el('span',{class:'who'},h.who)),
+    run.replaceChildren(el('p',{class:'mid'},el('strong',{},h.name+(h.extra?': '+h.extra:'')),el('span',{class:'who'},h.who)),
       el('p',{class:'clock num',id:'clock',role:'timer'}),
       el('div',{class:'bar'},el('div',{class:'fill',id:'fill'})),
-      el('p',{class:'hint',id:'hint'},lockState||'The time stays right if your phone locks.'),
+      el('p',{class:'hint',id:'hint',hidden:top},lockState||'The time stays right if your phone locks.'),
       el('div',{class:'pair'},el('button',{class:'plain',onclick:skip},'Skip'),el('button',{class:'big',onclick:saveNow},'Save'),el('button',{class:'plain',onclick:cancel},'Cancel')));
     paint();return;
   }
-  const h=firstOpen(),short=db.short===today(),open=HABITS.filter(x=>!isDone(today(),x.id));
-  if(!h){d.replaceChildren(el('p',{class:'allset'},el('strong',{},'All five done'),el('span',{},'Five votes cast today.')));return;}
+  if(!h){run.replaceChildren(el('p',{class:'allset'},el('strong',{},'All five done'),el('span',{},'Five votes cast today.')));return;}
   const total=open.reduce((n,x)=>n+lengthOf(x),0);
-  d.replaceChildren(el('div',{class:'pair'},
+  run.replaceChildren(el('div',{class:'pair'},
     el('button',{class:'big',id:'start',onclick:()=>start(h)},(open.length===5?'Start':'Continue')+' · '+total+' min'),
     el('button',{class:'switch',role:'switch','aria-checked':String(short),onclick:()=>{db.short=short?null:today();save();render();}},
       el('span',{class:'knob'},el('i')),el('span',{},'Short',el('small',{},open.reduce((n,x)=>n+x.short,0)+' min')))));
+}
+
+/* ---------- order and sound ---------- */
+function openPrefs(){drawPrefs();$('#prefs').showModal();}
+function setOrder(ids){db.order=ids.join()===USUAL.join()?null:ids;arrange();save();drawPrefs();render();}
+function moveHabit(from,to){const ids=HABITS.map(h=>h.id);ids.splice(to,0,ids.splice(from,1)[0]);setOrder(ids);}
+function drawPrefs(){
+  $('#order').replaceChildren(...HABITS.map((h,i)=>{
+    const grip=el('button',{class:'grip','aria-label':'Move '+h.name+'. Drag, or use the up and down arrow keys.'});
+    grip.innerHTML='<svg viewBox="0 0 20 14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M2 2h16M2 7h16M2 12h16"/></svg>';
+    const li=el('li',{},el('span',{class:'num'},String(i+1)),el('strong',{},h.name),grip);
+    grip.onkeydown=e=>{const to=i+({ArrowUp:-1,ArrowDown:1}[e.key]||0);
+      if(to!==i&&to>=0&&to<HABITS.length){e.preventDefault();moveHabit(i,to);$('#order').children[to].querySelector('.grip').focus();}};
+    grip.onpointerdown=e=>{
+      e.preventDefault();grip.setPointerCapture(e.pointerId);
+      const rows=[...$('#order').children],size=li.offsetHeight,y0=e.clientY;let to=i;
+      li.classList.add('held');
+      grip.onpointermove=m=>{
+        const dy=Math.max(-i*size,Math.min((rows.length-1-i)*size,m.clientY-y0));to=i+Math.round(dy/size);
+        li.style.transform='translateY('+dy+'px)';
+        rows.forEach((x,n)=>{if(x!==li) x.style.transform=n>i&&n<=to?'translateY(-'+size+'px)':n<i&&n>=to?'translateY('+size+'px)':'';});
+      };
+      grip.onpointerup=()=>moveHabit(i,to);
+      grip.onpointercancel=()=>drawPrefs();
+    };
+    return li;
+  }));
+  $('#usual').hidden=!db.order;
+  $('#sounds').replaceChildren(...Object.entries(SOUNDS).map(([id,s])=>el('button',{'aria-pressed':String(id===soundId()),
+    onclick:()=>{db.sound=id;save();drawPrefs();chime();}},s.name)));
 }
 function paint(){
   const s=db.session,c=$('#clock');if(!s||!c) return;
@@ -533,7 +667,7 @@ function viewStats(){
     el('table',{},el('thead',{},el('tr',{},...['Habit',ui.span==='All'?'Total votes':ui.span==='Today'?'Votes today':'Votes in period','Days since streak broke'].map(t=>el('th',{scope:'col'},t)))),
       el('tbody',{},...HABITS.map(h=>row(h.name,k=>isDone(k,h.id))),row('All five',full))),
     el('p',{class:'note'},'A streak breaks on the first missed day. Fridays and Saturdays never count as misses. “All five” counts mornings when you did everything.'),
-    notes.length>0&&el('details',{},el('summary',{},'Your proof ('+notes.length+')'),
+    notes.length>0&&el('details',{},el('summary',{},'Your notes ('+notes.length+')'),
       ...notes.map(([k,h,t])=>el('p',{class:'proof'},el('small',{},nice(k)+' · '+h.name),t))),
     el('h2',{},'Keep your history safe'),
     el('p',{id:'backupMsg',role:'status'},db.lastBackup?'Last backup: '+(ago<=0?'today':plural(ago,'day')+' ago')+'.':'No backup yet.'),
@@ -586,7 +720,7 @@ function masthead(title,left,right,number,label){
 const backupDue=()=>Object.keys(db.log).length>0&&daysBetween(db.lastBackup?keyOf(new Date(db.lastBackup)):db.since,today())>=NUDGE_DAYS;
 async function backup(){
   const name='morning-backup-'+today()+'.json';
-  const text=JSON.stringify({app:KEY,v:1,savedAt:new Date().toISOString(),since:db.since,log:db.log},null,1);
+  const text=JSON.stringify({app:KEY,v:1,savedAt:new Date().toISOString(),since:db.since,order:db.order,sound:db.sound,log:db.log},null,1);
   const file=new File([text],name,{type:'application/json'});
   try{
     if(navigator.canShare?.({files:[file]})) await navigator.share({files:[file]});
@@ -597,7 +731,7 @@ async function backup(){
 $('#file').onchange=async ev=>{
   const f=ev.target.files[0];ev.target.value='';if(!f) return;
   let msg;
-  try{const inc=clean(JSON.parse(await f.text())),n=Object.keys(inc.log).length;inc.lastBackup=0;merge(db,inc);save();render();
+  try{const inc=clean(JSON.parse(await f.text())),n=Object.keys(inc.log).length;inc.lastBackup=0;merge(db,inc);arrange();save();render();
     msg='Restored '+plural(n,'day')+' from that file. Nothing on this phone was deleted.';}
   catch(e){msg='That file is not a Morning backup. Your history has not changed.';}
   $('#backupMsg').textContent=msg;
@@ -609,23 +743,27 @@ $('#savePic').onclick=savePicture;
 $('#frame').onclick=e=>{if(e.target===$('#frame')) $('#viewer').close();};
 $('#viewer').onclose=()=>{pic=null;$('#frame').replaceChildren();};
 
+$('#closePrefs').onclick=()=>$('#prefs').close();
+$('#prefs').onclick=e=>{if(e.target===$('#prefs')) $('#prefs').close();};
+$('#usual').onclick=()=>setOrder([...USUAL]);
+
 let shown=today();
 function beat(){
   const changed=settle(),newDay=shown!==today();
-  if(newDay&&!ui.edit?.chain) ui.edit=null;
-  if(changed||newDay){shown=today();render();} else if(!ui.edit) paint();
+  if(newDay) shown=today();
+  if(changed||newDay){render();if(changed) showActive();} else paint();
 }
 $('#tabToday').onclick=()=>{ui.tab='today';render();};
-$('#tabStats').onclick=()=>{ui.tab='stats';if(!db.session) ui.edit=null;render();};
+$('#tabStats').onclick=()=>{ui.tab='stats';ui.pages=null;render();};
 document.addEventListener('click',wakeAudio,true);
 for(const e of ['visibilitychange','pageshow','focus']) addEventListener(e,()=>{if(document.visibilityState==='visible') beat();stayAwake();},true);
-addEventListener('storage',e=>{if(e.key===KEY){db=load()||db;ui.edit=null;render();}});
-if(window.visualViewport) visualViewport.addEventListener('resize',()=>{   // keep the note box above the keyboard
+addEventListener('storage',e=>{if(e.key===KEY){db=load()||db;arrange();render();}});
+if(window.visualViewport) visualViewport.addEventListener('resize',()=>{   // keep the page count above the keyboard
   const kb=visualViewport.scale<1.05&&innerHeight-visualViewport.height>120;   // ignore pinch-zoom
   $('#app').style.height=kb?visualViewport.height+'px':'';$('#app').classList.toggle('typing',kb);if(kb) scrollTo(0,0);
 });
 new ResizeObserver(()=>$('#app').style.setProperty('--foot',$('#foot').offsetHeight+'px')).observe($('#foot'));
-const found=load();db=found||fresh();
+const found=load();db=found||fresh();arrange();
 settle();render();stayAwake();setInterval(beat,250);rescue(!!found);
 navigator.storage?.persist?.().catch(()=>{});
 if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});
