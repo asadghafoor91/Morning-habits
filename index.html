@@ -244,6 +244,7 @@ const HABITS=[
   {id:'reading',  name:'Reading',   min:30,short:10,who:'I am a reader',say:'How fun is it that I get to read!'},
   {id:'meditate', name:'Meditation',min:10,short:5,who:'I am a meditator who controls their attention',say:'Attention is all I have.'}
 ];
+const VERSION=15;                                  // keep in step with sw.js
 const KEY='morning-habits', NUDGE_DAYS=14, USUAL=HABITS.map(h=>h.id);
 const arrange=()=>{const o=db.order||USUAL;HABITS.sort((a,b)=>o.indexOf(a.id)-o.indexOf(b.id));};   // the user's own order
 const $=s=>document.querySelector(s);
@@ -672,7 +673,8 @@ function viewStats(){
     el('h2',{},'Keep your history safe'),
     el('p',{id:'backupMsg',role:'status'},db.lastBackup?'Last backup: '+(ago<=0?'today':plural(ago,'day')+' ago')+'.':'No backup yet.'),
     el('div',{class:'stack'},el('button',{class:'big',onclick:backup},'Back up my history'),
-      el('button',{class:'plain',onclick:()=>$('#file').click()},'Restore from a backup'))
+      el('button',{class:'plain',onclick:()=>$('#file').click()},'Restore from a backup')),
+    el('p',{class:'range'},'Version '+VERSION)
   ].filter(Boolean);
 }
 const kept={};                                    // reuse each picture so it never flickers on a redraw
@@ -766,7 +768,17 @@ new ResizeObserver(()=>$('#app').style.setProperty('--foot',$('#foot').offsetHei
 const found=load();db=found||fresh();arrange();
 settle();render();stayAwake();setInterval(beat,250);rescue(!!found);
 navigator.storage?.persist?.().catch(()=>{});
-if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});
+/* Updates: look for a new version on every open, then switch to it once nothing is in progress. */
+if('serviceWorker' in navigator){
+  const sw=navigator.serviceWorker,had=!!sw.controller;let ready=false;
+  const swap=()=>{if(ready&&!db.session&&!ui.just&&!document.querySelector('dialog[open]')&&document.activeElement?.id!=='pages'){ready=false;location.reload();}};
+  sw.addEventListener('controllerchange',()=>{if(had){ready=true;swap();}});
+  setInterval(swap,1000);
+  sw.register('sw.js',{updateViaCache:'none'}).then(reg=>{
+    const look=()=>{if(document.visibilityState==='visible') reg?.update().catch(()=>{});};
+    document.addEventListener('visibilitychange',look);addEventListener('pageshow',look);
+  }).catch(()=>{});
+}
 </script>
 </body>
 </html>
