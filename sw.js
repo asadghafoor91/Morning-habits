@@ -1,7 +1,7 @@
 // Keeps a copy of the app on the phone so it opens instantly, even offline.
 // It opens the saved copy first, then quietly fetches any update for next time.
-const CACHE='morning-v15';
-const FILES=['./','manifest.webmanifest','icon-180.png','icon-192.png','icon-512.png'];
+const CACHE='morning-v16';
+const FILES=['./','manifest.webmanifest','david-180.png','david-192.png','david-512.png'];
 self.addEventListener('install',e=>{
   e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES.map(f=>new Request(f,{cache:'reload'})))).then(()=>self.skipWaiting()));
 });

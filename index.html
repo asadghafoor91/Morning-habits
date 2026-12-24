@@ -3,16 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Morning</title>
+<title>Today</title>
 <meta name="description" content="A calm tracker for a five-habit morning.">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Morning">
+<meta name="apple-mobile-web-app-title" content="Today">
 <meta name="format-detection" content="telephone=no,date=no">
 <meta name="theme-color" content="#FFDD85">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="icon-180.png">
-<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="david-180.png">
+<link rel="icon" href="david-192.png">
 <style>
 :root{
   color-scheme:light;
@@ -244,7 +244,7 @@ const HABITS=[
   {id:'reading',  name:'Reading',   min:30,short:10,who:'I am a reader',say:'How fun is it that I get to read!'},
   {id:'meditate', name:'Meditation',min:10,short:5,who:'I am a meditator who controls their attention',say:'Attention is all I have.'}
 ];
-const VERSION=15;                                  // keep in step with sw.js
+const VERSION=16;                                  // keep in step with sw.js
 const KEY='morning-habits', NUDGE_DAYS=14, USUAL=HABITS.map(h=>h.id);
 const arrange=()=>{const o=db.order||USUAL;HABITS.sort((a,b)=>o.indexOf(a.id)-o.indexOf(b.id));};   // the user's own order
 const $=s=>document.querySelector(s);
@@ -721,7 +721,7 @@ function masthead(title,left,right,number,label){
 }
 const backupDue=()=>Object.keys(db.log).length>0&&daysBetween(db.lastBackup?keyOf(new Date(db.lastBackup)):db.since,today())>=NUDGE_DAYS;
 async function backup(){
-  const name='morning-backup-'+today()+'.json';
+  const name='today-backup-'+today()+'.json';
   const text=JSON.stringify({app:KEY,v:1,savedAt:new Date().toISOString(),since:db.since,order:db.order,sound:db.sound,log:db.log},null,1);
   const file=new File([text],name,{type:'application/json'});
   try{
@@ -735,7 +735,7 @@ $('#file').onchange=async ev=>{
   let msg;
   try{const inc=clean(JSON.parse(await f.text())),n=Object.keys(inc.log).length;inc.lastBackup=0;merge(db,inc);arrange();save();render();
     msg='Restored '+plural(n,'day')+' from that file. Nothing on this phone was deleted.';}
-  catch(e){msg='That file is not a Morning backup. Your history has not changed.';}
+  catch(e){msg='That file is not a Today backup. Your history has not changed.';}
   $('#backupMsg').textContent=msg;
 };
 
