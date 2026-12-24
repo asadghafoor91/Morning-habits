@@ -514,7 +514,7 @@ function viewToday(){
           el('b',{class:'num all','aria-label':plural(v,'vote')+' in total'},v.toLocaleString('en'))),
         el('span',{class:'who'},h.who),el('span',{class:'say'},h.say),week,
         red&&el('span',{class:'missed'},'Missed '+miss.n+' in a row. Start again today.'),
-        miss.n===1&&el('span',{class:'nudge'},'You missed it '+(miss.last===addDays(k,-1)?'yesterday':'on '+toDate(miss.last).toLocaleDateString('en-GB',{weekday:'long'}))+'. You’ve got this. I love you.'),
+        miss.n===1&&el('span',{class:'nudge'},'This was missed '+(miss.last===addDays(k,-1)?'yesterday':'on '+toDate(miss.last).toLocaleDateString('en-GB',{weekday:'long'}))+'. Don’t miss it today. I love you.'),
         done&&h.id==='reading'&&el('span',{class:'jot'},e.pages?plural(e.pages,'page')+' read':'Add pages')];
       const check=el('button',{class:'check','aria-pressed':String(done),'aria-label':h.name+' done',onclick:()=>tapCheck(h)});
       check.innerHTML='<span class="ring">'+tick+'</span>';
