@@ -158,6 +158,13 @@ nav i{display:inline-block;width:8px;height:8px;border-radius:50%;background:var
 .date.some::after{content:"";position:absolute;left:50%;bottom:5px;width:4px;height:4px;margin-left:-2px;border-radius:50%;background:var(--link)}
 .date:disabled{opacity:.35}
 
+/* earlier workdays */
+.pastbody{display:flex;align-items:center;gap:12px}
+.pastbody>div{flex:1;min-width:0}
+.edit{min-width:56px;min-height:44px;color:var(--link);font-weight:600;font-size:15px;text-align:right}
+.inrow{grid-column:1/-1;margin:0 4px 16px 0}
+.inrow .pick{flex:1}
+
 /* weekend */
 .check.row{grid-column:1/-1;display:flex;align-items:flex-start;gap:12px;text-align:left;padding-bottom:14px;min-height:0}
 .check.row .ring{flex:none}
@@ -274,7 +281,7 @@ const HABITS=[
   {id:'reading',  name:'Reading',   min:30,short:10,who:'I am a reader',say:'How fun is it that I get to read!'},
   {id:'meditate', name:'Meditation',min:10,short:5,who:'I am a meditator who controls their attention',say:'Attention is all I have.'}
 ];
-const VERSION=23;                                  // keep in step with sw.js
+const VERSION=24;                                  // keep in step with sw.js
 const KEY='morning-habits', NUDGE_DAYS=14, USUAL=HABITS.map(h=>h.id);
 const inOrder=k=>(db.orders[k]||USUAL).map(id=>HABITS.find(h=>h.id===id));   // a changed order belongs to one day only
 const arrange=()=>{const o=inOrder(today());HABITS.sort((a,b)=>o.indexOf(a)-o.indexOf(b));};   // HABITS itself is always in today's order
@@ -404,7 +411,7 @@ function lastBreak(done){
 }
 
 /* ---------- timer: stores the finish time, so a locked phone can't slow it ---------- */
-const ui={tab:'today',day:null,span:'All',just:null,pages:null};   // just: ticked a moment ago; pages: day whose page count is open; day: the earlier day on screen, or null for today
+const ui={tab:'today',day:null,edit:null,span:'All',just:null,pages:null};   // just: ticked a moment ago; pages: day whose page count is open; day: the earlier day on screen, or null for today; edit: the habit being edited on it
 let lock=null,audio=null;
 const left=s=>Math.max(0,s.endAt-Date.now());
 function begin(h,at=Date.now(),date=today()){const dur=lengthOf(h)*6e4;db.session={id:h.id,date,dur,endAt:at+dur};}
@@ -619,14 +626,14 @@ function render(){
   $('nav').className=stats?'stats':'';
   $('#tabStats').replaceChildren('Total',...(backupDue()?[el('i',{role:'img','aria-label':'Backup due'})]:[]));
 }
-/* Other days: tap one in the strip, or swipe the page sideways. They are for looking, so nothing there starts a timer. */
+/* Other days: tap one in the strip, or swipe the page sideways. Earlier ones can be corrected, but nothing there starts a timer. */
 const WEEKS_AHEAD=12;
 const firstDay=()=>Object.keys(db.log).reduce((a,k)=>k<a?k:a,db.since);
 const sundayOf=k=>addDays(k,-toDate(k).getDay());
 const lastDay=()=>addDays(sundayOf(today()),WEEKS_AHEAD*7+6);
 function showDay(k){
   if(k>lastDay()||k<firstDay()) return;
-  ui.day=k===today()?null:k;render();$('#main').scrollTop=0;
+  ui.day=k===today()?null:k;ui.edit=null;render();$('#main').scrollTop=0;
 }
 const goDay=n=>showDay(addDays(ui.day||today(),n));
 const anyDone=k=>Object.values(db.log[k]||{}).some(e=>e.done);
@@ -650,10 +657,10 @@ function viewOther(k){
   const rest=!counts(k),ahead=k>today(),shown=inOrder(k),n=HABITS.filter(h=>isDone(k,h.id)).length;
   const [,...top]=masthead('',['lahore','','Lahore'],['harvard','','Harvard Square'],...(ahead?['5',rest?'things planned':'habits planned']:[String(n),'of 5 done']));
   return [...dayHeader(k),...top,...(rest&&!ahead?weekendRows(k):[el('ul',{class:'habits past'},...shown.map(h=>{
-      const e=entry(k,h.id),done=isDone(k,h.id),ring=el('span',{class:'check'});ring.append(ringed(''));
-      return el('li',{class:'habit'+(done?' done':'')},ring,el('div',{class:'body'},el('span',{class:'top'},el('span',{class:'name'},h.name)),
-        el('span',{class:'who'},done?plural(e.min,'minute')+(e.pages?' · '+plural(e.pages,'page'):''):ahead?(!rest?plural(h.min,'minute'):h.id==='ai'?'Any focused time':h.id==='reading'?'Pages or minutes':'To tick off'):'Not done'),
-        done&&e.note.trim()&&el('span',{class:'say'},e.note)));
+      if(!ahead) return pastRow(k,h);
+      const ring=el('span',{class:'check'});ring.append(ringed(''));
+      return el('li',{class:'habit'},ring,el('div',{class:'body'},el('span',{class:'name'},h.name),
+        el('span',{class:'who'},!rest?plural(h.min,'minute'):h.id==='ai'?'Any focused time':h.id==='reading'?'Pages or minutes':'To tick off')));
     }))]),
     ahead&&!rest&&el('button',{class:'plain prefs',onclick:openPrefs},'Change order for this day'),
     el('button',{class:'plain prefs',onclick:()=>{ui.day=null;render();}},'Back to today')
@@ -691,36 +698,49 @@ function viewToday(){
     !rest&&el('button',{class:'plain prefs',onclick:openPrefs},'Change order')
   ].filter(Boolean);
 }
+function numberBox(k,id,f,word,label){
+  const i=el('input',{type:'text',inputmode:'numeric',maxlength:4,autocomplete:'off',placeholder:'0','aria-label':label,'data-for':id,
+    oninput:()=>{i.value=i.value.replace(/\D/g,'');const e=dayEntry(k,id);e[f]=+i.value||0;saveEntry(k,e);},
+    onkeydown:ev=>{if(ev.key==='Enter') i.blur();}});
+  i.value=entry(k,id)?.[f]||'';return el('label',{},i,word);
+}
+/* An earlier workday: every row reads the same, Done or Not done. The circle changes that; Edit opens the numbers. */
+function pastRow(k,h){
+  const done=isDone(k,h.id),open=ui.edit===h.id,on=' on '+nice(k);
+  const set=yes=>{const e=dayEntry(k,h.id);e.done=yes;if(yes) e.min||=h.min;db.todo=db.todo.filter(t=>t.id!==h.id||t.date!==k);saveEntry(k,e);render();};
+  const check=el('button',{class:'check','aria-pressed':String(done),'aria-label':h.name+' done'+on,onclick:()=>{set(!done);if(!done) celebrate($('[data-id='+h.id+'] .ring'));}});
+  check.append(ringed(''));
+  const pick=(word,yes)=>el('button',{class:'pick','aria-pressed':String(done===yes),'aria-label':h.name+' '+word.toLowerCase()+on,onclick:()=>set(yes)},word);
+  return el('li',{class:'habit'+(done?' done':''),'data-id':h.id},check,
+    el('div',{class:'body pastbody'},el('div',{},el('span',{class:'name'},h.name),el('span',{class:'who'},done?'Done':'Not done')),
+      el('button',{class:'edit','aria-expanded':String(open),'aria-label':(open?'Close ':'Edit ')+h.name,onclick:()=>{ui.edit=open?null:h.id;render();}},open?'Close':'Edit')),
+    open&&el('div',{class:'wcard inrow'},el('div',{class:'wday'},pick('Done',true),pick('Not done',false)),
+      done&&el('div',{class:'wday'},el('span',{},'How much?'),h.id==='reading'&&numberBox(k,h.id,'pages','pages',h.name+' pages'+on),numberBox(k,h.id,'min','minutes',h.name+' minutes'+on))));
+}
 /* Friday and Saturday, today's or an earlier one: three things to tick off and two questions, with no timers. */
 function weekendRows(k){
   const name=toDate(k).toLocaleDateString('en-GB',{weekday:'long'});
-  const box=(id,f,word,label)=>{
-    const i=el('input',{type:'text',inputmode:'numeric',maxlength:4,autocomplete:'off',placeholder:'0','aria-label':label,'data-for':id,
-      oninput:()=>{i.value=i.value.replace(/\D/g,'');const e=weekendEntry(k,id);e[f]=+i.value||0;weekendSave(k,e);},
-      onkeydown:ev=>{if(ev.key==='Enter') i.blur();}});
-    i.value=entry(k,id)?.[f]||'';return el('label',{},i,word);
-  };
   /* Yes or No first; how much only after a Yes. */
   const question=(id,doing,ask,...boxes)=>{
     const e=entry(k,id),yes=!!e?.done;
     const pick=(word,on)=>el('button',{class:'pick','aria-pressed':String(on),'aria-label':word+', '+doing+' on '+name,onclick:()=>{
-      const x=weekendEntry(k,id);x.done=word==='Yes';if(x.done) delete x.no;else{x.no=true;x.min=x.pages=0;}
-      weekendSave(k,x);render();if(x.done) $('[data-for='+id+']')?.focus();}},word);
+      const x=dayEntry(k,id);x.done=word==='Yes';if(x.done) delete x.no;else{x.no=true;x.min=x.pages=0;}
+      saveEntry(k,x);render();if(x.done) $('[data-for='+id+']')?.focus();}},word);
     return [el('h2',{class:'wtitle'},'Did you spend any '+doing+'?'),el('div',{class:'wcard'},
       el('div',{class:'wday'},el('strong',{},name),pick('Yes',yes),pick('No',!!e?.no&&!yes)),
-      yes&&el('div',{class:'wday'},el('span',{},ask),...boxes.map(f=>box(id,f,f==='min'?'minutes':f,(f==='min'?'minutes':f)+', '+doing+' on '+name))))];
+      yes&&el('div',{class:'wday'},el('span',{},ask),...boxes.map(f=>numberBox(k,id,f,f==='min'?'minutes':f,(f==='min'?'minutes':f)+', '+doing+' on '+name))))];
   };
   return [el('ul',{class:'habits'},...['journal','checklist','meditate'].map(byId).map(h=>{
       const done=isDone(k,h.id),check=el('button',{class:'check row','aria-pressed':String(done),'aria-label':h.name+' done',onclick:()=>{
-        const e=weekendEntry(k,h.id);e.done=!done;e.min=done?0:h.min;weekendSave(k,e);render();if(!done) celebrate($('[data-id='+h.id+'] .ring'));}});
+        const e=dayEntry(k,h.id);e.done=!done;e.min=done?0:h.min;saveEntry(k,e);render();if(!done) celebrate($('[data-id='+h.id+'] .ring'));}});
       check.append(ringed(''),el('span',{},el('span',{class:'name'},h.name),el('span',{class:'who'},h.who)));
       return el('li',{class:'habit'+(done?' done':''),'data-id':h.id},check);
     })),
     ...question('ai','focused time building with AI','How many minutes?','min'),
     ...question('reading','time reading','How much?','pages','min')];
 }
-const weekendEntry=(k,id)=>(db.log[k]??={})[id]??={done:false,min:0,note:'',pages:0};
-function weekendSave(k,e){e.at=Date.now();if(e.done&&k<db.since) db.since=k;save();}
+const dayEntry=(k,id)=>(db.log[k]??={})[id]??={done:false,min:0,note:'',pages:0};
+function saveEntry(k,e){e.at=Date.now();if(e.done&&k<db.since) db.since=k;save();}
 function tapCheck(h){
   const k=today(),s=db.session,w=waiting(k,h.id);
   if(isDone(k,h.id)){                              // tap again to undo; pages are kept
