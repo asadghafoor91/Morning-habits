@@ -247,14 +247,18 @@ details[open] summary::after{content:"Hide"}
     <div class="foot"><p id="picHint" role="status"></p><button class="big" id="savePic">Save picture</button></div>
   </dialog>
   <dialog id="prefs" aria-label="Order and sound">
+    <div id="orderPart">
     <h2>Order</h2>
-    <p class="note">Drag the lines on the right to move a habit.</p>
+    <p class="note" id="orderNote"></p>
     <ol id="order"></ol>
     <button id="usual">Back to the usual order</button>
+    </div>
+    <div id="soundPart">
     <h2>Sound when a timer ends</h2>
     <p class="note">Tap one to hear it.</p>
     <div id="sounds"></div>
     <button class="switch" id="locked" role="switch"><span class="knob"><i></i></span><span>Sound when locked<small>Pauses other audio while a timer runs</small></span></button>
+    </div>
     <button class="big" id="closePrefs">Done</button>
   </dialog>
   <input id="file" type="file" accept=".json,application/json,text/plain" hidden>
@@ -273,9 +277,10 @@ const HABITS=[
 const BLOCK_EACH_DAY=false;                        // false: one block per weekend, on either day. true: one on each day
 const BLOCK={id:'block',name:'Build with AI',min:120,short:120,who:'2 hours, focused and uninterrupted'};
 const EXTRAS=[BLOCK,{id:'wread',name:'Weekend reading',min:0,short:0}];
-const VERSION=19;                                  // keep in step with sw.js
+const VERSION=20;                                  // keep in step with sw.js
 const KEY='morning-habits', NUDGE_DAYS=14, USUAL=HABITS.map(h=>h.id);
-const arrange=()=>{const o=db.order||USUAL;HABITS.sort((a,b)=>o.indexOf(a.id)-o.indexOf(b.id));};   // the user's own order
+const inOrder=k=>(db.orders[k]||USUAL).map(id=>HABITS.find(h=>h.id===id));   // a changed order belongs to one day only
+const arrange=()=>{const o=inOrder(today());HABITS.sort((a,b)=>o.indexOf(a)-o.indexOf(b));};   // HABITS itself is always in today's order
 const $=s=>document.querySelector(s);
 const byId=id=>HABITS.find(h=>h.id===id)||EXTRAS.find(h=>h.id===id);
 
@@ -294,7 +299,7 @@ const counts=k=>toDate(k).getDay()<=4;            // Sunday(0) to Thursday(4)
 
 /* ---------- storage: main copy + second copy ---------- */
 let db, warn='', mirrorReady=false;
-const fresh=()=>({v:1,since:today(),log:{},session:null,short:null,lastBackup:0,order:null,sound:null,locked:true,todo:[]});   // todo: finished, waiting to be ticked
+const fresh=()=>({v:1,since:today(),log:{},session:null,short:null,lastBackup:0,orders:{},sound:null,locked:true,todo:[]});   // todo: finished, waiting to be ticked
 const isObj=o=>o&&typeof o==='object'&&!Array.isArray(o);
 function clean(raw){                               // accept only well-formed data
   if(!isObj(raw)||!isObj(raw.log)) throw new Error('not a backup');
@@ -313,7 +318,9 @@ function clean(raw){                               // accept only well-formed da
   out.short=okDay(raw.short)?raw.short:null;
   const s=raw.session;
   if(isObj(s)&&byId(s.id)&&okDay(s.date)&&s.dur>0&&s.endAt>0) out.session={id:s.id,date:s.date,dur:s.dur,endAt:s.endAt};
-  if(Array.isArray(raw.order)&&raw.order.length===USUAL.length&&USUAL.every(x=>raw.order.includes(x))) out.order=raw.order;
+  // up to version 19 one order served every day; it was last set on 27 December 2026
+  for(const [k,o] of Object.entries(isObj(raw.orders)?raw.orders:{'2026-12-27':raw.order}))
+    if(okDay(k)&&Array.isArray(o)&&o.length===USUAL.length&&USUAL.every(x=>o.includes(x))) out.orders[k]=o;
   if(typeof raw.sound==='string'&&Object.hasOwn(SOUNDS,raw.sound)) out.sound=raw.sound;
   out.locked=raw.locked!==false;                    // sound even when the phone is locked
   if(Array.isArray(raw.todo)) for(const t of raw.todo)
@@ -327,7 +334,7 @@ function merge(into,from){                         // never deletes: the newest 
     if(!mine||e.at>mine.at) (into.log[k]??={})[id]=e;
   }
   into.lastBackup=Math.max(into.lastBackup,from.lastBackup);
-  into.order??=from.order;into.sound??=from.sound;
+  into.orders={...from.orders,...into.orders};into.sound??=from.sound;
 }
 function load(){
   try{const t=localStorage.getItem(KEY); if(t) return clean(JSON.parse(t));}
@@ -655,7 +662,7 @@ function dayHeader(k){
     el('div',{class:'days'},arrow(-1,'Previous week','M10 2L2 10l8 8'),strip,arrow(1,'Next week','M2 2l8 8-8 8'))];
 }
 function viewOther(k){
-  const rest=!counts(k),ahead=k>today(),shown=rest?HABITS.filter(h=>isDone(k,h.id)):HABITS,n=HABITS.filter(h=>isDone(k,h.id)).length;
+  const rest=!counts(k),ahead=k>today(),shown=rest?HABITS.filter(h=>isDone(k,h.id)):inOrder(k),n=HABITS.filter(h=>isDone(k,h.id)).length;
   const [,...top]=masthead('',['lahore','','Lahore'],['harvard','','Harvard Square'],...(ahead&&!rest?['5','habits planned']:rest?[blockDay(k)?'1':'0','of 1 block done']:[String(n),'of 5 done']));
   return [...dayHeader(k),...top,rest&&blockRow(k,true),
     shown.length>0&&el('ul',{class:'habits past'},...shown.map(h=>{
@@ -665,6 +672,7 @@ function viewOther(k){
         done&&e.note.trim()&&el('span',{class:'say'},e.note)));
     })),
     ...(rest&&!ahead?readingRow(k):[]),
+    ahead&&!rest&&el('button',{class:'plain prefs',onclick:openPrefs},'Change order for this day'),
     el('button',{class:'plain prefs',onclick:()=>{ui.day=null;render();}},'Back to today')
   ].filter(Boolean);
 }
@@ -698,7 +706,7 @@ function viewToday(){
         done&&h.id==='reading'?el('button',{class:'body',onclick:()=>{ui.pages=k;render();$('#pages')?.focus();}},...inside):el('div',{class:'body'},...inside));
     }))]),
     ...(rest?readingRow(k):[]),
-    el('button',{class:'plain prefs',onclick:openPrefs},'Change order or sound')
+    el('button',{class:'plain prefs',onclick:openPrefs},rest?'Change sound':'Change order or sound')
   ].filter(Boolean);
 }
 function blockRow(k,past=false){
@@ -801,10 +809,30 @@ function drawDock(){
 
 /* ---------- order and sound ---------- */
 function openPrefs(){drawPrefs();$('#prefs').showModal();}
-function setOrder(ids){db.order=ids.join()===USUAL.join()?null:ids;arrange();save();drawPrefs();render();}
-function moveHabit(from,to){const ids=HABITS.map(h=>h.id);ids.splice(to,0,ids.splice(from,1)[0]);setOrder(ids);}
+const orderDay=()=>ui.day||today();               // the day whose order is being changed
+function setOrder(ids,moved){
+  const k=orderDay();
+  if(ids.join()===USUAL.join()) delete db.orders[k]; else db.orders[k]=ids;
+  arrange();if(moved&&k===today()) follow(moved);
+  save();stayAwake();drawPrefs();render();
+}
+/* A habit moved behind one that is still to do has not had its turn yet: stop asking about it, and give its turn to the next. */
+function follow(id){
+  const k=today(),s=db.session,running=s?.id===id&&s.date===k,before=HABITS.slice(0,HABITS.findIndex(h=>h.id===id));
+  const next=before.find(h=>isOpen(k,h.id));
+  if(!next) return;
+  db.todo=db.todo.filter(t=>t.id!==id||t.date!==k);
+  if(running) begin(next);
+}
+function moveHabit(from,to){
+  if(from===to) return drawPrefs();
+  const ids=inOrder(orderDay()).map(h=>h.id),[id]=ids.splice(from,1);ids.splice(to,0,id);setOrder(ids,to>from&&id);
+}
 function drawPrefs(){
-  $('#order').replaceChildren(...HABITS.map((h,i)=>{
+  const k=orderDay();
+  $('#orderPart').hidden=!counts(k);$('#soundPart').hidden=k!==today();
+  $('#orderNote').textContent='Drag the lines on the right. This changes '+(k===today()?'today':nice(k))+' only.';
+  $('#order').replaceChildren(...inOrder(k).map((h,i)=>{
     const grip=el('button',{class:'grip','aria-label':'Move '+h.name+'. Drag, or use the up and down arrow keys.'});
     grip.innerHTML='<svg viewBox="0 0 20 14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M2 2h16M2 7h16M2 12h16"/></svg>';
     const li=el('li',{},el('span',{class:'num'},String(i+1)),el('strong',{},h.name),grip);
@@ -824,7 +852,7 @@ function drawPrefs(){
     };
     return li;
   }));
-  $('#usual').hidden=!db.order;
+  $('#usual').hidden=!db.orders[k];
   $('#locked').setAttribute('aria-checked',String(db.locked));
   $('#locked').onclick=()=>{db.locked=!db.locked;save();drawPrefs();stayAwake();render();};
   $('#sounds').replaceChildren(...Object.entries(SOUNDS).map(([id,s])=>el('button',{'aria-pressed':String(id===soundId()),
@@ -883,7 +911,7 @@ function viewStats(){
       tile(sum('wread','min'),'minute read on weekends','minutes read on weekends')),
     el('h2',{},'By habit'),
     el('table',{},el('thead',{},el('tr',{},...['Habit',ui.span==='All'?'Total votes':ui.span==='Today'?'Votes today':'Votes in period','Days since streak broke'].map(t=>el('th',{scope:'col'},t)))),
-      el('tbody',{},...HABITS.map(h=>row(h.name,k=>isDone(k,h.id))),row('All five',full))),
+      el('tbody',{},...USUAL.map(byId).map(h=>row(h.name,k=>isDone(k,h.id))),row('All five',full))),
     el('p',{class:'note'},'A streak breaks on the first missed day. Fridays and Saturdays never count as misses. “All five” counts mornings when you did everything.'),
     notes.length>0&&el('details',{},el('summary',{},'Your notes ('+notes.length+')'),
       ...notes.map(([k,h,t])=>el('p',{class:'proof'},el('small',{},nice(k)+' · '+h.name),t))),
@@ -939,7 +967,7 @@ function masthead(title,left,right,number,label){
 const backupDue=()=>Object.keys(db.log).length>0&&daysBetween(db.lastBackup?keyOf(new Date(db.lastBackup)):db.since,today())>=NUDGE_DAYS;
 async function backup(){
   const name='today-backup-'+today()+'.json';
-  const text=JSON.stringify({app:KEY,v:1,savedAt:new Date().toISOString(),since:db.since,order:db.order,sound:db.sound,log:db.log},null,1);
+  const text=JSON.stringify({app:KEY,v:1,savedAt:new Date().toISOString(),since:db.since,orders:db.orders,sound:db.sound,log:db.log},null,1);
   const file=new File([text],name,{type:'application/json'});
   try{
     if(navigator.canShare?.({files:[file]})) await navigator.share({files:[file]});
@@ -969,7 +997,7 @@ $('#usual').onclick=()=>setOrder([...USUAL]);
 let shown=today();
 function beat(){
   const changed=settle(),newDay=shown!==today();
-  if(newDay){shown=today();ui.day=null;}
+  if(newDay){shown=today();ui.day=null;arrange();}
   if(changed||newDay){render();if(changed) showActive();} else paint();
   paintHint();
   if(track||trackWanted()) keepTrack();
