@@ -93,7 +93,7 @@ header span{color:var(--soft);white-space:nowrap}
 #dock{width:100%}
 #dock.card,nav,.switch{background:var(--glass);-webkit-backdrop-filter:blur(22px) saturate(1.7);backdrop-filter:blur(22px) saturate(1.7);box-shadow:var(--rim),var(--lift)}
 #dock.card{background:var(--glass-solid);border-radius:32px;padding:16px}
-.bar{height:6px;border-radius:3px;background:rgba(154,101,0,.18);overflow:hidden;margin:8px 8px 8px}
+.bar{height:6px;border-radius:3px;background:rgba(154,101,0,.18);overflow:hidden;margin:8px 8px 16px}
 .fill{height:100%;border-radius:3px;background:var(--gold);transform-origin:left;transform:scaleX(0)}
 @media (prefers-reduced-transparency:reduce){#dock.card,nav,.switch{background:#FFEFC2;-webkit-backdrop-filter:none;backdrop-filter:none}}
 .big{display:block;width:100%;min-height:54px;border-radius:27px;background:linear-gradient(#FFC63D,#F3AC10);color:var(--ink);box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 6px 18px rgba(180,110,0,.28);font-size:17px;font-weight:600;padding:8px 16px;transition:transform .15s}
@@ -141,6 +141,23 @@ nav i{display:inline-block;width:8px;height:8px;border-radius:50%;background:var
 .pages input{width:84px;height:50px;border-radius:18px;border:1.5px solid rgba(110,78,36,.6);background:#fff;text-align:center;font-size:19px}
 .slim{flex:none;padding:0 20px;min-height:50px}
 .typing #run{display:none}
+
+/* moving between days */
+.days{display:flex;align-items:center;justify-content:center;gap:4px;margin:-8px 0 -4px;padding-bottom:0}
+.days h1{min-width:184px}
+.step{width:48px;height:44px;display:grid;place-items:center;color:var(--link)}
+.step svg{width:10px;height:17px}
+.step:disabled{opacity:.25}
+
+/* weekend reading */
+.wtitle{margin:24px 0 8px}
+.wread{background:var(--panel);border-radius:24px;padding:0 16px}
+.wday{display:flex;align-items:center;gap:12px;min-height:72px}
+.wday+.wday{border-top:1px solid var(--line)}
+.wday strong{flex:1;font-size:17px;font-weight:600}
+.wday label{display:grid;justify-items:center;font-size:13px;color:var(--soft);padding:8px 0 6px}
+.wday input{width:72px;height:44px;border-radius:16px;border:1.5px solid rgba(110,78,36,.6);background:#fff;color:var(--ink);text-align:center;font-size:19px}
+.soon{color:var(--soft);font-size:15px}
 
 /* order and sound */
 .prefs{display:block;width:100%;margin-top:16px}
@@ -246,11 +263,15 @@ const HABITS=[
   {id:'reading',  name:'Reading',   min:30,short:10,who:'I am a reader',say:'How fun is it that I get to read!'},
   {id:'meditate', name:'Meditation',min:10,short:5,who:'I am a meditator who controls their attention',say:'Attention is all I have.'}
 ];
-const VERSION=17;                                  // keep in step with sw.js
+/* Friday and Saturday have their own screen: one long block of building, and what was read each day. */
+const BLOCK_EACH_DAY=false;                        // false: one block per weekend, on either day. true: one on each day
+const BLOCK={id:'block',name:'Build with AI',min:120,short:120,who:'2 hours, focused and uninterrupted'};
+const EXTRAS=[BLOCK,{id:'wread',name:'Weekend reading',min:0,short:0}];
+const VERSION=18;                                  // keep in step with sw.js
 const KEY='morning-habits', NUDGE_DAYS=14, USUAL=HABITS.map(h=>h.id);
 const arrange=()=>{const o=db.order||USUAL;HABITS.sort((a,b)=>o.indexOf(a.id)-o.indexOf(b.id));};   // the user's own order
 const $=s=>document.querySelector(s);
-const byId=id=>HABITS.find(h=>h.id===id);
+const byId=id=>HABITS.find(h=>h.id===id)||EXTRAS.find(h=>h.id===id);
 
 /* ---------- dates: a day is stored as local "YYYY-MM-DD" ---------- */
 const keyOf=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
@@ -275,7 +296,7 @@ function clean(raw){                               // accept only well-formed da
   if(okDay(raw.since)&&raw.since<out.since) out.since=raw.since;
   for(const [k,day] of Object.entries(raw.log)){
     if(!okDay(k)||!isObj(day)) continue;
-    for(const h of HABITS){
+    for(const h of [...HABITS,...EXTRAS]){
       const e=day[h.id]; if(!isObj(e)) continue;
       (out.log[k]??={})[h.id]={done:!!e.done,min:Math.max(0,+e.min||0),at:+e.at||0,
         note:typeof e.note==='string'?e.note.slice(0,500):'',pages:Math.max(0,Math.floor(+e.pages||0))};
@@ -337,14 +358,26 @@ const entry=(k,id)=>db.log[k]?.[id];
 const isDone=(k,id)=>!!entry(k,id)?.done;
 const lengthOf=h=>db.short===today()?h.short:h.min;
 function mark(k,id,min){
+  if(id===BLOCK.id) return markBlock(k,min);
   const e=(db.log[k]??={})[id]??={note:'',pages:0};
   e.done=true;e.min=min;e.at=Date.now();
   db.todo=db.todo.filter(t=>t.id!==id||t.date!==k);save();
 }
 const waiting=(k,id)=>db.todo.find(t=>t.id===id&&t.date===k);
 const isOpen=(k,id)=>!isDone(k,id)&&!waiting(k,id);
-const nextAfter=(id,k=today())=>HABITS.slice(HABITS.findIndex(h=>h.id===id)+1).find(h=>isOpen(k,h.id));
-const firstOpen=()=>HABITS.find(h=>isOpen(today(),h.id));
+const nextAfter=(id,k=today())=>id===BLOCK.id?undefined:HABITS.slice(HABITS.findIndex(h=>h.id===id)+1).find(h=>isOpen(k,h.id));
+const firstOpen=()=>!counts(today())?undefined:HABITS.find(h=>isOpen(today(),h.id));
+
+/* The weekend. Friday is the key of its weekend. */
+const fridayOf=k=>addDays(k,-((toDate(k).getDay()+2)%7));
+const blockDay=k=>(BLOCK_EACH_DAY?[k]:[fridayOf(k),addDays(fridayOf(k),1)]).find(x=>isDone(x,BLOCK.id));   // the day it was done, if any
+const blockOpen=k=>!counts(k)&&!blockDay(k)&&!db.todo.some(t=>t.id===BLOCK.id);
+/* Any time spent is kept, but only one full, unbroken block ticks it off. */
+function markBlock(k,min){
+  const e=(db.log[k]??={})[BLOCK.id]??={done:false,min:0,note:'',pages:0};
+  e.min+=min;e.done||=min>=BLOCK.min;e.at=Date.now();
+  db.todo=db.todo.filter(t=>t.id!==BLOCK.id||t.date!==k);save();
+}
 
 /* Misses in a row up to yesterday. Only counting days can be missed. */
 function misses(id){
@@ -364,8 +397,8 @@ function lastBreak(done){
 }
 
 /* ---------- timer: stores the finish time, so a locked phone can't slow it ---------- */
-const ui={tab:'today',span:'All',just:null,pages:null};   // just: ticked a moment ago; pages: day whose page count is open
-let lock=null,lockState='',audio=null;
+const ui={tab:'today',day:null,span:'All',just:null,pages:null};   // just: ticked a moment ago; pages: day whose page count is open; day: the earlier day on screen, or null for today
+let lock=null,audio=null;
 const left=s=>Math.max(0,s.endAt-Date.now());
 function begin(h,at=Date.now(),date=today()){const dur=lengthOf(h)*6e4;db.session={id:h.id,date,dur,endAt:at+dur};}
 const showActive=()=>$('.habit.active')?.scrollIntoView({block:'nearest'});
@@ -377,7 +410,13 @@ function moveOn(at){                               // the next habit starts by i
   const s=db.session,n=nextAfter(s.id,s.date);
   db.session=null;if(n) begin(n,at,s.date);
 }
-function saveNow(){const s=db.session;db.todo.push({id:s.id,date:s.date,min:spent()});moveOn();refresh();}
+function saveNow(){
+  const s=db.session,min=spent();
+  if(s.id===BLOCK.id&&min<BLOCK.min){              // stopped early: the minutes count, the block stays open
+    db.session=null;markBlock(s.date,min);showJust({id:s.id,date:s.date,min});stayAwake();return;
+  }
+  db.todo.push({id:s.id,date:s.date,min});moveOn();refresh();
+}
 function skip(){moveOn();refresh();}
 /* Runs on every beat and whenever the app is reopened. If the phone was locked, the
    following habits started on time too, so this catches up through all of them. */
@@ -395,10 +434,12 @@ function settle(){                                 // returns true if something 
 /* The reward: the vote lands only when the user ticks it off. */
 function tickOff(t){
   mark(t.date,t.id,t.min);
-  const just=ui.just=t;
   if(t.id==='reading') ui.pages=t.date;
-  render();celebrate($('#top .ring'));
-  setTimeout(()=>{if(ui.just===just){ui.just=null;render();}},1500);
+  showJust(t);celebrate($('#top .ring'));
+}
+function showJust(t){
+  ui.just=t;render();
+  setTimeout(()=>{if(ui.just===t){ui.just=null;render();}},1500);
 }
 function celebrate(ring){
   tap();if(!ring||matchMedia('(prefers-reduced-motion:reduce)').matches) return;
@@ -420,16 +461,16 @@ async function stayAwake(){
   try{
     const l=await navigator.wakeLock.request('screen');
     if(!db.session||lock){l.release();return;}
-    lock=l;lockState='Screen stays on.';
+    lock=l;
     l.addEventListener('release',()=>{if(lock===l) lock=null;});
-  }catch(e){lockState='Your screen may lock.';}
-  paintHint();
+  }catch(e){}
 }
-function hintText(){
-  if(!trackWanted()) return (lockState+' If it locks, the time stays right.').trim();
-  return trackOn()?(lockState+' It will sound even if it locks.').trim():'Tap anywhere so it can sound when your phone locks.';
+/* Under the clock only when something needs doing: the sound for a locked phone has not started. */
+let silentSince=0;
+function paintHint(){
+  if(!trackWanted()||trackOn()) silentSince=0; else silentSince||=Date.now();
+  const h=$('#hint');if(h) h.hidden=!silentSince||Date.now()-silentSince<4000||!$('#top').hidden;
 }
-function paintHint(){const h=$('#hint'),t=h&&db.session&&hintText();if(t&&h.textContent!==t) h.textContent=t;}
 function wakeAudio(){                              // iPhones only allow sound after a tap
   try{audio??=new (window.AudioContext||window.webkitAudioContext)();
     if(audio.state!=='running') audio.resume().catch(()=>{});}catch(e){}
@@ -562,7 +603,7 @@ function el(tag,props={},...kids){
 }
 const tick='<svg viewBox="0 0 24 24" fill="none" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 const plural=(n,w)=>n.toLocaleString('en')+' '+w+(n===1?'':'s');
-const mmss=ms=>{const s=Math.ceil(ms/1000);return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');};
+const mmss=ms=>{const s=Math.ceil(ms/1000),h=Math.floor(s/3600);return (h?h+':':'')+String(Math.floor(s/60)%60).padStart(2,'0')+':'+String(s%60).padStart(2,'0');};
 function votesFor(id,after=''){let n=0;for(const [k,d] of Object.entries(db.log)) if(k>after&&d[id]?.done) n++;return n;}
 const sinceBreak=id=>votesFor(id,lastBreak(k=>isDone(k,id)).broke||'');   // votes since the streak last broke
 
@@ -572,23 +613,53 @@ function render(){
   m.replaceChildren(...(ui.tab==='today'?viewToday():viewStats()));
   m.scrollTop=same?y:0;
   const stats=ui.tab==='stats';
-  $('#dock').hidden=stats&&!db.session&&!db.todo.length&&!ui.just;
+  $('#dock').hidden=(stats||!!ui.day)&&!db.session&&!db.todo.length&&!ui.just;
   drawDock();
   for(const [id,on] of [['#tabToday',!stats],['#tabStats',stats]]) on?$(id).setAttribute('aria-current','page'):$(id).removeAttribute('aria-current');
   $('nav').className=stats?'stats':'';
   $('#tabStats').replaceChildren('Total',...(backupDue()?[el('i',{role:'img','aria-label':'Backup due'})]:[]));
 }
+/* Earlier days: the arrows beside the date, or a sideways swipe. They are for looking back, so nothing there starts a timer. */
+const firstDay=()=>Object.keys(db.log).reduce((a,k)=>k<a?k:a,db.since);
+function goDay(n){
+  const to=addDays(ui.day||today(),n);
+  if(to>today()||to<firstDay()) return;
+  ui.day=to===today()?null:to;render();
+}
+function dayHeader(k){
+  const arrow=(n,label,path,on)=>{
+    const b=el('button',{class:'step','aria-label':label,disabled:!on,onclick:()=>goDay(n)});
+    b.innerHTML='<svg viewBox="0 0 12 20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+path+'"/></svg>';return b;
+  };
+  return el('header',{class:'today days'},arrow(-1,'Previous day','M10 2L2 10l8 8',k>firstDay()),el('h1',{'aria-live':'polite'},nice(k)),arrow(1,'Next day','M2 2l8 8-8 8',k<today()));
+}
+function viewPast(k){
+  const rest=!counts(k),shown=rest?HABITS.filter(h=>isDone(k,h.id)):HABITS,n=HABITS.filter(h=>isDone(k,h.id)).length;
+  const [,...top]=masthead('',['lahore','','Lahore'],['harvard','','Harvard Square'],...(rest?[blockDay(k)?'1':'0','of 1 block done']:[String(n),'of 5 done']));
+  return [dayHeader(k),...top,rest&&blockRow(k,true),
+    shown.length>0&&el('ul',{class:'habits past'},...shown.map(h=>{
+      const e=entry(k,h.id),done=isDone(k,h.id),ring=el('span',{class:'check'});ring.append(ringed(''));
+      return el('li',{class:'habit'+(done?' done':'')},ring,el('div',{class:'body'},el('span',{class:'top'},el('span',{class:'name'},h.name)),
+        el('span',{class:'who'},done?plural(e.min,'minute')+(e.pages?' · '+plural(e.pages,'page'):''):'Not done'),
+        done&&e.note.trim()&&el('span',{class:'say'},e.note)));
+    })),
+    ...(rest?readingRows(k):[]),
+    el('button',{class:'plain prefs',onclick:()=>{ui.day=null;render();}},'Back to today')
+  ].filter(Boolean);
+}
 function viewToday(){
-  const k=today(),d=toDate(k),n=HABITS.filter(h=>isDone(k,h.id)).length,sun=addDays(k,-d.getDay());
+  if(ui.day) return viewPast(ui.day);
+  const k=today(),rest=!counts(k),d=toDate(k),n=HABITS.filter(h=>isDone(k,h.id)).length,sun=addDays(k,-d.getDay());
   const iphone=/iPhone|iPad|iPod/.test(navigator.userAgent),installed=navigator.standalone||matchMedia('(display-mode:standalone)').matches;
   return [
-    ...masthead(nice(k),['lahore','','Lahore'],['harvard','','Harvard Square'],String(n),'of 5 done'),
+    dayHeader(k),...masthead('',['lahore','','Lahore'],['harvard','','Harvard Square'],...(rest?[blockDay(k)?'1':'0','of 1 block done']:[String(n),'of 5 done'])).slice(1),
     warn&&el('p',{class:'tip bad',role:'alert'},warn),
     iphone&&!installed&&el('p',{class:'tip'},'Before you start: tap Share, then “Add to Home Screen”, and always open the app from that icon. History saved here in Safari does not carry over.'),
+    ...(rest?[blockRow(k)]:[
     el('div',{class:'cols','aria-hidden':'true'},el('span',{},'Votes since last streak'),el('span',{},'Total votes')),
     el('ul',{class:'habits'},...HABITS.map(h=>{
       const e=entry(k,h.id),done=!!e?.done,miss=misses(h.id),red=miss.n>1,v=votesFor(h.id),r=sinceBreak(h.id);
-      const week=el('span',{class:'week'},...[...'SMTWTFS'].map((c,i)=>{
+      const week=el('span',{class:'week'},...[...'SMTWT'].map((c,i)=>{
         const w=addDays(sun,i),yes=isDone(w,h.id),past=w<k&&w>=db.since&&counts(w);
         const label=toDate(w).toLocaleDateString('en-GB',{weekday:'long'})+(yes?': done':past?': missed':'');
         return el('span',{class:'day'+(yes?' yes':w===k?' now':past?' no':''),role:'img','aria-label':label},c);
@@ -604,9 +675,48 @@ function viewToday(){
       check.innerHTML='<span class="ring">'+tick+'</span>';
       return el('li',{class:'habit'+(done?' done':'')+(red?' red':'')+(db.session?.id===h.id?' active':'')+(waiting(k,h.id)?' wait':''),'data-id':h.id},check,
         done&&h.id==='reading'?el('button',{class:'body',onclick:()=>{ui.pages=k;render();$('#pages')?.focus();}},...inside):el('div',{class:'body'},...inside));
-    })),
+    }))]),
+    ...((rest||d.getDay()===0)?readingRows(k):[]),      // still asked on Sunday, for what was read late on Saturday
     el('button',{class:'plain prefs',onclick:openPrefs},'Change order or sound')
   ].filter(Boolean);
+}
+function blockRow(k,past=false){
+  const on=blockDay(k),fri=fridayOf(k),min=[fri,addDays(fri,1)].reduce((n,x)=>n+(BLOCK_EACH_DAY&&x!==k?0:entry(x,BLOCK.id)?.min||0),0);
+  const check=past?el('span',{class:'check'}):el('button',{class:'check','aria-pressed':String(!!on),'aria-label':BLOCK.name+' done',onclick:tapBlock});
+  check.innerHTML='<span class="ring">'+tick+'</span>';
+  const wait=!past&&db.todo.some(t=>t.id===BLOCK.id);
+  return el('ul',{class:'habits'},el('li',{class:'habit'+(on?' done':'')+(!past&&db.session?.id===BLOCK.id?' active':'')+(wait?' wait':''),'data-id':BLOCK.id},check,
+    el('div',{class:'body'},el('span',{class:'top'},el('span',{class:'name'},BLOCK.name)),el('span',{class:'who'},BLOCK.who),
+      el('span',{class:'say'},on?(on===today()?'Done today.':'Done on '+toDate(on).toLocaleDateString('en-GB',{weekday:'long'})+'.'):past&&addDays(fri,1)<today()?(min?plural(min,'minute')+', not a full block.':'Not done.'):min?plural(min,'minute')+' so far. The full block is still open.':
+        BLOCK_EACH_DAY?'Once today.':'Once this weekend, on Friday or Saturday.'))));
+}
+function tapBlock(){
+  const k=today(),on=blockDay(k),s=db.session,t=db.todo.find(x=>x.id===BLOCK.id);
+  if(on){const e=entry(on,BLOCK.id);e.done=false;e.min=0;e.at=Date.now();save();render();return;}   // tap again to undo
+  if(t){tickOff(t);return;}
+  if(s?.id===BLOCK.id){saveNow();return;}
+  markBlock(k,BLOCK.min);render();celebrate($('[data-id=block] .ring'));
+}
+/* What was read on Friday and on Saturday, in pages, minutes or both. */
+function readingRows(k){
+  const fri=fridayOf(k);
+  return [el('h2',{class:'wtitle'},'How much did you read?'),el('div',{class:'wread'},...[fri,addDays(fri,1)].map(day=>{
+    const name=toDate(day).toLocaleDateString('en-GB',{weekday:'long'}),e=entry(day,'wread');
+    if(day>today()) return el('div',{class:'wday'},el('strong',{},name),el('span',{class:'soon'},'Tomorrow'));
+    const box=(f,word)=>{
+      const i=el('input',{type:'text',inputmode:'numeric',maxlength:4,autocomplete:'off',placeholder:'0','aria-label':word+' read on '+name,
+        oninput:()=>{i.value=i.value.replace(/\D/g,'');noteReading(day,f,+i.value||0);},
+        onkeydown:ev=>{if(ev.key==='Enter') i.blur();}});
+      i.value=e?.[f]||'';return el('label',{},i,word);
+    };
+    return el('div',{class:'wday'},el('strong',{},name),box('pages','pages'),box('min','minutes'));
+  }))];
+}
+function noteReading(day,f,n){
+  const e=(db.log[day]??={}).wread??={done:false,min:0,note:'',pages:0};
+  e[f]=n;e.done=e.pages>0||e.min>0;e.at=Date.now();
+  if(e.done&&day<db.since) db.since=day;
+  save();
 }
 function tapCheck(h){
   const k=today(),s=db.session,w=waiting(k,h.id);
@@ -640,9 +750,10 @@ function drawTop(){
     input.value=e.pages||'';
     box.replaceChildren(el('label',{class:'pages'},el('span',{},'Pages read'),input),el('button',{class:'plain slim',onclick:close},'Done'));
   }else if(what){
-    const h=byId(it.id),more=db.todo.length-1,day=it.date===today()?'':' · '+nice(it.date);
+    const h=byId(it.id),short=h===BLOCK&&it.min<BLOCK.min,more=db.todo.length-1,day=it.date===today()?'':' · '+nice(it.date);
     box.replaceChildren(...(what==='just'
-      ?[el('p',{class:'tickoff done',role:'status'},ringed(''),el('span',{},el('strong',{},h.name+' done'),el('small',{},'That’s vote number '+votesFor(h.id).toLocaleString('en')+'.')))]
+      ?[el('p',{class:'tickoff'+(short?'':' done'),role:'status'},ringed(''),el('span',{},el('strong',{},short?plural(it.min,'minute')+' saved':h.name+' done'),
+        el('small',{},short?'The full 2 hours is still open.':h===BLOCK?'2 focused hours. Well done.':'That’s vote number '+votesFor(h.id).toLocaleString('en')+'.')))]
       :[el('button',{class:'tickoff',onclick:()=>tickOff(t)},ringed('beckon'),el('span',{},el('strong',{},h.name),el('small',{},'Tap to tick it off'+(more?' · '+more+' more':'')+day))),
         el('button',{class:'notdone',onclick:()=>{db.todo.shift();save();render();}},'Not done')]));
   }else box.replaceChildren();
@@ -650,18 +761,19 @@ function drawTop(){
 }
 function drawDock(){
   const d=$('#dock'),s=db.session,k=today(),run=$('#run'),top=drawTop();
-  const h=firstOpen(),short=db.short===k,open=HABITS.filter(x=>isOpen(k,x.id)),all=HABITS.every(x=>isDone(k,x.id));
+  const h=firstOpen(),short=db.short===k,open=HABITS.filter(x=>isOpen(k,x.id)),all=counts(k)&&HABITS.every(x=>isDone(k,x.id)),block=blockOpen(k);
   d.className=s||top||all?'card':'';
-  run.hidden=!s&&!h&&!all;
+  run.hidden=!s&&!h&&!all&&!block;
   if(s){
     const h=byId(s.id);
     run.replaceChildren(el('p',{class:'mid'},el('strong',{},h.name+(h.extra?': '+h.extra:'')),el('span',{class:'who'},h.who)),
       el('p',{class:'clock num',id:'clock',role:'timer'}),
       el('div',{class:'bar'},el('div',{class:'fill',id:'fill'})),
-      el('p',{class:'hint',id:'hint',hidden:top},hintText()),
-      el('div',{class:'pair'},el('button',{class:'plain',onclick:skip},'Skip'),el('button',{class:'big',onclick:saveNow},'Save'),el('button',{class:'plain',onclick:cancel},'Cancel')));
+      el('p',{class:'hint',id:'hint',hidden:true},'Tap anywhere so it can sound when your phone locks.'),
+      el('div',{class:'pair'},s.id!==BLOCK.id&&el('button',{class:'plain',onclick:skip},'Skip'),el('button',{class:'big',onclick:saveNow},'Save'),el('button',{class:'plain',onclick:cancel},'Cancel')));
     paint();return;
   }
+  if(block){run.replaceChildren(el('button',{class:'big',id:'start',onclick:()=>start(BLOCK)},'Start · 2 hours'));return;}
   if(!h){run.replaceChildren(el('p',{class:'allset'},el('strong',{},'All five done'),el('span',{},'Five votes cast today.')));return;}
   const total=open.reduce((n,x)=>n+lengthOf(x),0);
   run.replaceChildren(el('div',{class:'pair'},
@@ -728,6 +840,7 @@ function spanStart(s){
 function viewStats(){
   const all=Object.keys(db.log).sort(),from=spanStart(ui.span),days=all.filter(k=>k>=from);
   const sum=(id,f)=>days.reduce((n,k)=>n+(isDone(k,id)?entry(k,id)[f]:0),0);
+  const blockMin=days.reduce((n,k)=>n+(entry(k,BLOCK.id)?.min||0),0);   // shorter sessions count here too
   const count=done=>days.filter(done).length;
   const cast=HABITS.reduce((n,x)=>n+count(k=>isDone(k,x.id)),0);
   const full=k=>HABITS.every(h=>isDone(k,h.id));
@@ -747,8 +860,10 @@ function viewStats(){
     el('div',{class:'tiles'},
       tile(sum('meditate','min'),'minute meditated','minutes meditated'),
       tile(count(k=>isDone(k,'journal')),'journal entry','journal entries'),
-      tile(sum('reading','pages'),'page read','pages read'),
-      tile(Math.round(sum('ai','min')/6)/10,'hour built with AI','hours built with AI')),
+      tile(sum('reading','pages')+sum('wread','pages'),'page read','pages read'),
+      tile(Math.round((sum('ai','min')+blockMin)/6)/10,'hour built with AI','hours built with AI'),
+      tile(count(k=>isDone(k,BLOCK.id)),'2-hour weekend block','2-hour weekend blocks'),
+      tile(sum('wread','min'),'minute read on weekends','minutes read on weekends')),
     el('h2',{},'By habit'),
     el('table',{},el('thead',{},el('tr',{},...['Habit',ui.span==='All'?'Total votes':ui.span==='Today'?'Votes today':'Votes in period','Days since streak broke'].map(t=>el('th',{scope:'col'},t)))),
       el('tbody',{},...HABITS.map(h=>row(h.name,k=>isDone(k,h.id))),row('All five',full))),
@@ -837,18 +952,23 @@ $('#usual').onclick=()=>setOrder([...USUAL]);
 let shown=today();
 function beat(){
   const changed=settle(),newDay=shown!==today();
-  if(newDay) shown=today();
+  if(newDay){shown=today();ui.day=null;}
   if(changed||newDay){render();if(changed) showActive();} else paint();
+  paintHint();
   if(track||trackWanted()) keepTrack();
 }
-$('#tabToday').onclick=()=>{ui.tab='today';render();};
+$('#tabToday').onclick=()=>{ui.tab='today';ui.day=null;render();};
+{let x0=null,y0=0;const m=$('#main');              // swipe right for the day before, left for the day after
+  m.addEventListener('touchstart',e=>{const t=e.touches[0];x0=ui.tab!=='today'||e.touches.length>1||e.target.closest('input')?null:t.clientX;y0=t.clientY;},{passive:true});
+  m.addEventListener('touchend',e=>{if(x0===null) return;const t=e.changedTouches[0],dx=t.clientX-x0,dy=t.clientY-y0;x0=null;
+    if(Math.abs(dx)>60&&Math.abs(dx)>2*Math.abs(dy)) goDay(dx>0?-1:1);},{passive:true});}
 $('#tabStats').onclick=()=>{ui.tab='stats';ui.pages=null;render();};
 document.addEventListener('click',wakeAudio,true);
 for(const e of ['visibilitychange','pageshow','focus']) addEventListener(e,()=>{if(document.visibilityState==='visible') beat();stayAwake();},true);
 addEventListener('storage',e=>{if(e.key===KEY){db=load()||db;arrange();render();}});
 if(window.visualViewport) visualViewport.addEventListener('resize',()=>{   // keep the page count above the keyboard
   const kb=visualViewport.scale<1.05&&innerHeight-visualViewport.height>120;   // ignore pinch-zoom
-  $('#app').style.height=kb?visualViewport.height+'px':'';$('#app').classList.toggle('typing',kb);if(kb) scrollTo(0,0);
+  $('#app').style.height=kb?visualViewport.height+'px':'';$('#app').classList.toggle('typing',kb);if(kb){scrollTo(0,0);const a=document.activeElement;if(a?.closest('.wread')) a.scrollIntoView({block:'center'});}
 });
 new ResizeObserver(()=>$('#app').style.setProperty('--foot',$('#foot').offsetHeight+'px')).observe($('#foot'));
 const found=load();db=found||fresh();arrange();
@@ -857,7 +977,7 @@ navigator.storage?.persist?.().catch(()=>{});
 /* Updates: look for a new version on every open, then switch to it once nothing is in progress. */
 if('serviceWorker' in navigator){
   const sw=navigator.serviceWorker,had=!!sw.controller;let ready=false;
-  const swap=()=>{if(ready&&!db.session&&!ui.just&&!document.querySelector('dialog[open]')&&document.activeElement?.id!=='pages'){ready=false;location.reload();}};
+  const swap=()=>{if(ready&&!db.session&&!ui.just&&!document.querySelector('dialog[open]')&&document.activeElement?.tagName!=='INPUT'){ready=false;location.reload();}};
   sw.addEventListener('controllerchange',()=>{if(had){ready=true;swap();}});
   setInterval(swap,1000);
   sw.register('sw.js',{updateViaCache:'none'}).then(reg=>{
