@@ -156,7 +156,8 @@ nav i{display:inline-block;width:8px;height:8px;border-radius:50%;background:var
 .grip{width:60px;height:52px;display:grid;place-items:center;color:var(--soft);touch-action:none;cursor:grab}
 .grip svg{width:20px;height:14px}
 #usual{display:block;min-height:44px;margin:-16px auto 8px;color:var(--link);font-weight:600}
-#sounds{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:24px}
+#sounds{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
+#locked{width:100%;margin-bottom:24px}
 #sounds button{min-height:48px;border-radius:24px;background:var(--panel);font-weight:600}
 #sounds button[aria-pressed=true]{background:var(--gold);box-shadow:inset 0 0 0 1.5px var(--edge)}
 
@@ -230,6 +231,7 @@ details[open] summary::after{content:"Hide"}
     <h2>Sound when a timer ends</h2>
     <p class="note">Tap one to hear it.</p>
     <div id="sounds"></div>
+    <button class="switch" id="locked" role="switch"><span class="knob"><i></i></span><span>Sound when locked<small>Pauses other audio while a timer runs</small></span></button>
     <button class="big" id="closePrefs">Done</button>
   </dialog>
   <input id="file" type="file" accept=".json,application/json,text/plain" hidden>
@@ -244,7 +246,7 @@ const HABITS=[
   {id:'reading',  name:'Reading',   min:30,short:10,who:'I am a reader',say:'How fun is it that I get to read!'},
   {id:'meditate', name:'Meditation',min:10,short:5,who:'I am a meditator who controls their attention',say:'Attention is all I have.'}
 ];
-const VERSION=16;                                  // keep in step with sw.js
+const VERSION=17;                                  // keep in step with sw.js
 const KEY='morning-habits', NUDGE_DAYS=14, USUAL=HABITS.map(h=>h.id);
 const arrange=()=>{const o=db.order||USUAL;HABITS.sort((a,b)=>o.indexOf(a.id)-o.indexOf(b.id));};   // the user's own order
 const $=s=>document.querySelector(s);
@@ -265,7 +267,7 @@ const counts=k=>toDate(k).getDay()<=4;            // Sunday(0) to Thursday(4)
 
 /* ---------- storage: main copy + second copy ---------- */
 let db, warn='', mirrorReady=false;
-const fresh=()=>({v:1,since:today(),log:{},session:null,short:null,lastBackup:0,order:null,sound:null,todo:[]});   // todo: finished, waiting to be ticked
+const fresh=()=>({v:1,since:today(),log:{},session:null,short:null,lastBackup:0,order:null,sound:null,locked:true,todo:[]});   // todo: finished, waiting to be ticked
 const isObj=o=>o&&typeof o==='object'&&!Array.isArray(o);
 function clean(raw){                               // accept only well-formed data
   if(!isObj(raw)||!isObj(raw.log)) throw new Error('not a backup');
@@ -286,6 +288,7 @@ function clean(raw){                               // accept only well-formed da
   if(isObj(s)&&byId(s.id)&&okDay(s.date)&&s.dur>0&&s.endAt>0) out.session={id:s.id,date:s.date,dur:s.dur,endAt:s.endAt};
   if(Array.isArray(raw.order)&&raw.order.length===USUAL.length&&USUAL.every(x=>raw.order.includes(x))) out.order=raw.order;
   if(typeof raw.sound==='string'&&Object.hasOwn(SOUNDS,raw.sound)) out.sound=raw.sound;
+  out.locked=raw.locked!==false;                    // sound even when the phone is locked
   if(Array.isArray(raw.todo)) for(const t of raw.todo)
     if(isObj(t)&&byId(t.id)&&okDay(t.date)&&t.min>0&&!out.log[t.date]?.[t.id]?.done&&!out.todo.some(x=>x.id===t.id&&x.date===t.date)) out.todo.push({id:t.id,date:t.date,min:+t.min});
   return out;
@@ -368,7 +371,7 @@ function begin(h,at=Date.now(),date=today()){const dur=lengthOf(h)*6e4;db.sessio
 const showActive=()=>$('.habit.active')?.scrollIntoView({block:'nearest'});
 function refresh(){save();stayAwake();render();showActive();}
 function start(h){begin(h);refresh();}
-function cancel(){db.session=null;refresh();}      // stop, no vote
+function cancel(){db.session=null;if(track) track.last=0;refresh();}      // stop, no vote
 function spent(){const s=db.session;return Math.max(1,Math.round((s.dur-left(s))/6e4));}   // minutes actually done
 function moveOn(at){                               // the next habit starts by itself
   const s=db.session,n=nextAfter(s.id,s.date);
@@ -381,12 +384,12 @@ function skip(){moveOn();refresh();}
 function settle(){                                 // returns true if something changed
   let s,changed=false,ring=false;
   while((s=db.session)&&s.endAt<=Date.now()){
-    const onTime=Date.now()-s.endAt<4000;
+    const onTime=Date.now()-s.endAt<4000,heard=trackOn();   // heard: the track sounds by itself
     if(isOpen(s.date,s.id)) db.todo.push({id:s.id,date:s.date,min:Math.round(s.dur/6e4)});
     if(onTime||s.date===today()) moveOn(s.endAt); else db.session=null;
-    changed=true;ring||=onTime;
+    changed=true;ring||=onTime&&!heard;
   }
-  if(changed){save();stayAwake();if(ring) chime();}
+  if(changed){if(track&&!db.session) track.last=Date.now();save();stayAwake();if(ring) chime();}
   return changed;
 }
 /* The reward: the vote lands only when the user ticks it off. */
@@ -410,20 +413,28 @@ function celebrate(ring){
   }
 }
 async function stayAwake(){
+  keepTrack();
   const want=!!db.session&&document.visibilityState==='visible';
   if(!want){const l=lock;lock=null;l?.release().catch(()=>{});return;}
   if(lock) return;
   try{
     const l=await navigator.wakeLock.request('screen');
     if(!db.session||lock){l.release();return;}
-    lock=l;lockState='Screen stays on. If you lock it, the time stays right.';
+    lock=l;lockState='Screen stays on.';
     l.addEventListener('release',()=>{if(lock===l) lock=null;});
-  }catch(e){lockState='Your screen may lock. The time will still be right.';}
-  const hint=$('#hint');if(hint&&db.session) hint.textContent=lockState;
+  }catch(e){lockState='Your screen may lock.';}
+  paintHint();
 }
+function hintText(){
+  if(!trackWanted()) return (lockState+' If it locks, the time stays right.').trim();
+  return trackOn()?(lockState+' It will sound even if it locks.').trim():'Tap anywhere so it can sound when your phone locks.';
+}
+function paintHint(){const h=$('#hint'),t=h&&db.session&&hintText();if(t&&h.textContent!==t) h.textContent=t;}
 function wakeAudio(){                              // iPhones only allow sound after a tap
   try{audio??=new (window.AudioContext||window.webkitAudioContext)();
     if(audio.state!=='running') audio.resume().catch(()=>{});}catch(e){}
+  if(track) track.tried=0;
+  if(db.session) keepTrack();                      // a tap also lets a stopped track start again
 }
 /* Sounds are built from notes, so there are no files to download.
    Each: [start seconds, pitch], and a tone made of [pitch multiple, loudness, seconds to fade]. */
@@ -463,8 +474,80 @@ async function chime(){
     if(audio.state!=='running') await audio.resume();
     play(audio,SOUNDS[soundId()],.32);
   }catch(e){}
-  if(as){clearTimeout(quiet);quiet=setTimeout(()=>{try{as.type='auto';}catch(e){}},6000);}
+  if(as){clearTimeout(quiet);quiet=setTimeout(()=>{if(!trackOn()) try{as.type='auto';}catch(e){}},6000);}
 }
+/* ---------- sound on a locked phone ----------
+   iPhones freeze the page when they lock, so nothing here could ring. They do keep playing audio that is already playing.
+   So each run of timers plays one long, near-silent track with the sound placed at each finish. */
+const RATE=16000,WAV=44;
+let track=null;const rings={};
+const trackWanted=()=>!!db.session&&db.locked&&soundId()!=='none';
+const trackOn=()=>!!track&&trackWanted()&&!track.el.paused&&!!track.plan&&Math.abs(track.el.currentTime-trackTime())<4;
+const trackTime=()=>(Date.now()-track.from)/1000;
+/* every finish from now on, following the same rules as moveOn */
+function finishes(){
+  const s=db.session,out=[{id:s.id,at:s.endAt}];
+  for(let n=nextAfter(s.id,s.date);n;n=nextAfter(n.id,s.date)){const at=out.at(-1).at;out.push({id:n.id,at:at+lengthOf(n)*6e4});}
+  return out;
+}
+async function drawRing(id){                       // the chosen sound as samples, ready before it is needed
+  if(id==='none'||id in rings) return;
+  rings[id]=null;
+  try{
+    const c=new (window.OfflineAudioContext||window.webkitOfflineAudioContext)(1,RATE*7,RATE);play(c,SOUNDS[id],.32);
+    const f=(await c.startRendering()).getChannelData(0),out=new Int16Array(f.length);
+    for(let i=0;i<f.length;i++) out[i]=Math.max(-1,Math.min(1,f[i]))*32767;
+    rings[id]=new Blob([out]);
+  }catch(e){}
+  room=null;keepTrack();
+}
+/* Barely-there noise rather than true silence, which a phone may treat as nothing playing. One second, repeated by reference. */
+const HUSH=(()=>{const a=new Int16Array(RATE);for(let i=0;i<a.length;i++) a[i]=Math.random()*3-1;return new Blob([a]);})();
+function trackFile(ends){                          // ends: seconds from the start of the track
+  const ring=rings[soundId()],parts=[];let at=0;    // at: bytes so far
+  const hush=to=>{while(at<to){const n=Math.min(HUSH.size,to-at);parts.push(n===HUSH.size?HUSH:HUSH.slice(0,n));at+=n;}};
+  for(const e of ends){hush(Math.max(at,Math.round(e*RATE)*2));parts.push(ring);at+=ring.size;}
+  hush(at+RATE*2);
+  const h=new DataView(new ArrayBuffer(WAV)),text=(o,t)=>[...t].forEach((c,i)=>h.setUint8(o+i,c.charCodeAt(0)));
+  text(0,'RIFF');h.setUint32(4,WAV-8+at,true);text(8,'WAVEfmt ');h.setUint32(16,16,true);h.setUint16(20,1,true);h.setUint16(22,1,true);
+  h.setUint32(24,RATE,true);h.setUint32(28,RATE*2,true);h.setUint16(32,2,true);h.setUint16(34,16,true);text(36,'data');h.setUint32(40,at,true);
+  return new Blob([h,...parts],{type:'audio/wav'});
+}
+/* Starts, corrects or stops the track so that it always matches the timer. Safe to call at any time. */
+function keepTrack(){
+  const as=navigator.audioSession,ms=navigator.mediaSession;
+  if(!trackWanted()){
+    if(track?.plan&&!ringingOut()){track.el.pause();track.el.removeAttribute('src');track.el.load();URL.revokeObjectURL(track.url);track.plan='';track.shown=0;
+      if(ms) ms.metadata=null;try{if(as) as.type='auto';}catch(e){}}
+    return;
+  }
+  if(!rings[soundId()]){drawRing(soundId());return;}   // starts as soon as it is drawn
+  if(!track){
+    track={el:new Audio(),plan:'',from:0,tried:0};track.el.preload='auto';
+    for(const e of ['playing','pause']) track.el.addEventListener(e,paintHint);
+    if(ms) for(const a of ['play','pause','stop']) try{ms.setActionHandler(a,()=>{});}catch(e){}   // the lock-screen buttons must not silence the timer
+  }
+  const el=track.el,ends=finishes(),plan=ends.map(e=>e.id+e.at).join(';'),sound=soundId();
+  if(track.sound!==sound||!(';'+track.plan).endsWith(';'+plan)){   // unless this is what remains of the same plan
+    if(track.url) URL.revokeObjectURL(track.url);
+    track.from=Date.now();track.sound=sound;track.plan=plan;track.tried=0;
+    el.src=track.url=URL.createObjectURL(trackFile(ends.map(e=>(e.at-track.from)/1000)));
+  }
+  const t=trackTime();
+  if(el.readyState&&Math.abs(el.currentTime-t)>1.5) el.currentTime=t;
+  if(el.paused&&!el.ended&&Date.now()-track.tried>900){
+    track.tried=Date.now();try{if(as) as.type='playback';}catch(e){}   // heard on silent, and allowed to go on when locked
+    el.play().then(keepTrack,()=>{});
+  }
+  const now=db.session;
+  if(ms&&!el.paused&&track.shown!==now.endAt) try{                 // the lock screen shows the habit and its time
+    track.shown=now.endAt;
+    ms.metadata=new MediaMetadata({title:byId(now.id).name,artist:'Today',artwork:[{src:'david-512.png',sizes:'512x512',type:'image/png'}]});
+    ms.setPositionState({duration:now.dur/1000,position:Math.max(0,now.dur-left(now))/1000,playbackRate:1});
+  }catch(e){}
+}
+const ringingOut=()=>track.last&&Date.now()-track.last<7000;   // let the final sound fade before stopping
+
 function tap(){                                    // the small "pop" when something is ticked off
   if(audio&&soundId()!=='none') try{play(audio,{tone:WOOD,soft:.002,notes:[[0,784],[.08,1174.7]]},.22);}catch(e){}
 }
@@ -575,7 +658,7 @@ function drawDock(){
     run.replaceChildren(el('p',{class:'mid'},el('strong',{},h.name+(h.extra?': '+h.extra:'')),el('span',{class:'who'},h.who)),
       el('p',{class:'clock num',id:'clock',role:'timer'}),
       el('div',{class:'bar'},el('div',{class:'fill',id:'fill'})),
-      el('p',{class:'hint',id:'hint',hidden:top},lockState||'The time stays right if your phone locks.'),
+      el('p',{class:'hint',id:'hint',hidden:top},hintText()),
       el('div',{class:'pair'},el('button',{class:'plain',onclick:skip},'Skip'),el('button',{class:'big',onclick:saveNow},'Save'),el('button',{class:'plain',onclick:cancel},'Cancel')));
     paint();return;
   }
@@ -613,6 +696,8 @@ function drawPrefs(){
     return li;
   }));
   $('#usual').hidden=!db.order;
+  $('#locked').setAttribute('aria-checked',String(db.locked));
+  $('#locked').onclick=()=>{db.locked=!db.locked;save();drawPrefs();stayAwake();render();};
   $('#sounds').replaceChildren(...Object.entries(SOUNDS).map(([id,s])=>el('button',{'aria-pressed':String(id===soundId()),
     onclick:()=>{db.sound=id;save();drawPrefs();chime();}},s.name)));
 }
@@ -754,6 +839,7 @@ function beat(){
   const changed=settle(),newDay=shown!==today();
   if(newDay) shown=today();
   if(changed||newDay){render();if(changed) showActive();} else paint();
+  if(track||trackWanted()) keepTrack();
 }
 $('#tabToday').onclick=()=>{ui.tab='today';render();};
 $('#tabStats').onclick=()=>{ui.tab='stats';ui.pages=null;render();};
@@ -766,7 +852,7 @@ if(window.visualViewport) visualViewport.addEventListener('resize',()=>{   // ke
 });
 new ResizeObserver(()=>$('#app').style.setProperty('--foot',$('#foot').offsetHeight+'px')).observe($('#foot'));
 const found=load();db=found||fresh();arrange();
-settle();render();stayAwake();setInterval(beat,250);rescue(!!found);
+drawRing(soundId());settle();render();stayAwake();setInterval(beat,250);rescue(!!found);
 navigator.storage?.persist?.().catch(()=>{});
 /* Updates: look for a new version on every open, then switch to it once nothing is in progress. */
 if('serviceWorker' in navigator){
