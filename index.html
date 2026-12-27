@@ -164,7 +164,10 @@ nav i{display:inline-block;width:8px;height:8px;border-radius:50%;background:var
 .pick{height:44px;min-width:56px;border-radius:16px;background:rgba(154,101,0,.13);font-size:17px;font-weight:600}
 .pick[aria-pressed=true]{background:var(--gold);box-shadow:inset 0 0 0 1.5px var(--edge)}
 .wtitle{margin:24px 0 8px}
-.wday{background:var(--panel);border-radius:24px;padding:0 16px;display:flex;align-items:center;gap:12px;min-height:72px}
+.wcard{background:var(--panel);border-radius:24px;padding:0 16px}
+.wday{display:flex;align-items:center;gap:12px;min-height:72px}
+.wday+.wday{border-top:1px solid var(--line)}
+.wday>span{flex:1;min-width:0}
 .wday strong{flex:1;min-width:0;font-size:17px;font-weight:600}
 .wday label{display:grid;justify-items:center;font-size:13px;color:var(--soft);padding:8px 0 6px}
 .wday input{width:72px;height:44px;border-radius:16px;border:1.5px solid rgba(110,78,36,.6);background:#fff;color:var(--ink);text-align:center;font-size:19px}
@@ -271,7 +274,7 @@ const HABITS=[
   {id:'reading',  name:'Reading',   min:30,short:10,who:'I am a reader',say:'How fun is it that I get to read!'},
   {id:'meditate', name:'Meditation',min:10,short:5,who:'I am a meditator who controls their attention',say:'Attention is all I have.'}
 ];
-const VERSION=21;                                  // keep in step with sw.js
+const VERSION=22;                                  // keep in step with sw.js
 const KEY='morning-habits', NUDGE_DAYS=14, USUAL=HABITS.map(h=>h.id);
 const inOrder=k=>(db.orders[k]||USUAL).map(id=>HABITS.find(h=>h.id===id));   // a changed order belongs to one day only
 const arrange=()=>{const o=inOrder(today());HABITS.sort((a,b)=>o.indexOf(a)-o.indexOf(b));};   // HABITS itself is always in today's order
@@ -687,25 +690,31 @@ function viewToday(){
 }
 /* Friday and Saturday, today's or an earlier one: three things to tick off and two questions, with no timers. */
 function weekendRows(k){
-  const name=toDate(k).toLocaleDateString('en-GB',{weekday:'long'}),ai=entry(k,'ai');
+  const name=toDate(k).toLocaleDateString('en-GB',{weekday:'long'});
   const box=(id,f,word,label)=>{
     const i=el('input',{type:'text',inputmode:'numeric',maxlength:4,autocomplete:'off',placeholder:'0','aria-label':label,'data-for':id,
-      oninput:()=>{i.value=i.value.replace(/\D/g,'');const e=weekendEntry(k,id);e[f]=+i.value||0;if(id==='reading') e.done=e.pages>0||e.min>0;weekendSave(k,e);},
+      oninput:()=>{i.value=i.value.replace(/\D/g,'');const e=weekendEntry(k,id);e[f]=+i.value||0;weekendSave(k,e);},
       onkeydown:ev=>{if(ev.key==='Enter') i.blur();}});
     i.value=entry(k,id)?.[f]||'';return el('label',{},i,word);
   };
-  const answer=yes=>{const e=weekendEntry(k,'ai');e.done=yes;if(yes) delete e.no;else{e.no=true;e.min=0;}weekendSave(k,e);render();if(yes) $('[data-for=ai]')?.focus();};
-  const choice=(word,on,yes)=>el('button',{class:'pick','aria-pressed':String(on),'aria-label':word+', focused time building with AI on '+name,onclick:()=>answer(yes)},word);
+  /* Yes or No first; how much only after a Yes. */
+  const question=(id,doing,ask,...boxes)=>{
+    const e=entry(k,id),yes=!!e?.done;
+    const pick=(word,on)=>el('button',{class:'pick','aria-pressed':String(on),'aria-label':word+', '+doing+' on '+name,onclick:()=>{
+      const x=weekendEntry(k,id);x.done=word==='Yes';if(x.done) delete x.no;else{x.no=true;x.min=x.pages=0;}
+      weekendSave(k,x);render();if(x.done) $('[data-for='+id+']')?.focus();}},word);
+    return [el('h2',{class:'wtitle'},'Did you spend any '+doing+'?'),el('div',{class:'wcard'},
+      el('div',{class:'wday'},el('strong',{},name),pick('Yes',yes),pick('No',!!e?.no&&!yes)),
+      yes&&el('div',{class:'wday'},el('span',{},ask),...boxes.map(f=>box(id,f,f==='min'?'minutes':f,(f==='min'?'minutes':f)+', '+doing+' on '+name))))];
+  };
   return [el('ul',{class:'habits'},...['journal','checklist','meditate'].map(byId).map(h=>{
       const done=isDone(k,h.id),check=el('button',{class:'check row','aria-pressed':String(done),'aria-label':h.name+' done',onclick:()=>{
         const e=weekendEntry(k,h.id);e.done=!done;e.min=done?0:h.min;weekendSave(k,e);render();if(!done) celebrate($('[data-id='+h.id+'] .ring'));}});
       check.append(ringed(''),el('span',{},el('span',{class:'name'},h.name),el('span',{class:'who'},h.who)));
       return el('li',{class:'habit'+(done?' done':''),'data-id':h.id},check);
     })),
-    el('h2',{class:'wtitle'},'Did you spend any focused time building with AI?'),
-    el('div',{class:'wday'},el('strong',{},name),choice('Yes',!!ai?.done,true),choice('No',!!ai?.no&&!ai.done,false),ai?.done&&box('ai','min','minutes','minutes building with AI on '+name)),
-    el('h2',{class:'wtitle'},'How much did you read?'),
-    el('div',{class:'wday'},el('strong',{},name),box('reading','pages','pages','pages read on '+name),box('reading','min','minutes','minutes read on '+name))];
+    ...question('ai','focused time building with AI','How many minutes?','min'),
+    ...question('reading','time reading','How much?','pages','min')];
 }
 const weekendEntry=(k,id)=>(db.log[k]??={})[id]??={done:false,min:0,note:'',pages:0};
 function weekendSave(k,e){e.at=Date.now();if(e.done&&k<db.since) db.since=k;save();}
