@@ -75,7 +75,7 @@ header span{color:var(--soft);white-space:nowrap}
 .top b{width:80px;flex:none;text-align:center;font-size:19px;line-height:1.25;font-weight:600}
 .top b+b{width:58px;font-weight:400;color:var(--soft)}
 .who{display:block;font-size:15px;font-weight:400;margin-top:2px}
-.say{display:block;font-style:italic;font-size:15px;color:var(--soft);margin-top:0}
+.say{display:block;font-style:italic;font-size:var(--say,15px);color:var(--soft);margin-top:0}
 .week{display:flex;gap:8px;margin-top:8px;margin-left:-1px}
 .day{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:11px;font-weight:600;color:var(--soft);border:1.5px solid transparent}
 .day.yes{background:var(--gold);border-color:var(--edge);color:var(--ink)}
@@ -276,11 +276,11 @@ const HABITS=[
   {id:'journal',  name:'Journaling',min:10,short:2,who:'I am a writer and reflector',say:'Writing makes you a better thinker and a better problem solver.'},
   {id:'checklist',name:'Checklist', min:10,short:3,who:'I make lists and I control my days',say:'Checklists help you control the day.'},
   {id:'ai',       name:'AI',        min:30,short:10,who:'I harness AI to become 100x my impact on my goals',extra:'build or do something',
-    say:'History favors the brave, history favors those who learn to wield the frontier technologies of their time.'},
+    say:'History favors those who learn to harness and use the frontier technologies of their time.'},
   {id:'reading',  name:'Reading',   min:30,short:10,who:'I am a reader',say:'How fun is it that I get to read!'},
   {id:'meditate', name:'Meditation',min:10,short:5,who:'I am a meditator who controls their attention',say:'Attention is all I have.'}
 ];
-const VERSION=25;                                  // keep in step with sw.js
+const VERSION=26;                                  // keep in step with sw.js
 const KEY='morning-habits', NUDGE_DAYS=14, USUAL=HABITS.map(h=>h.id);
 const inOrder=k=>(db.orders[k]||USUAL).map(id=>HABITS.find(h=>h.id===id));   // a changed order belongs to one day only
 const arrange=()=>{const o=inOrder(today());HABITS.sort((a,b)=>o.indexOf(a)-o.indexOf(b));};   // HABITS itself is always in today's order
@@ -620,7 +620,7 @@ function render(){
   m.scrollTop=same?y:0;
   const stats=ui.tab==='stats';
   $('#dock').hidden=(stats||!!ui.day)&&!db.session&&!db.todo.length&&!ui.just;
-  drawDock();
+  drawDock();fitQuotes();
   for(const [id,on] of [['#tabToday',!stats],['#tabStats',stats]]) on?$(id).setAttribute('aria-current','page'):$(id).removeAttribute('aria-current');
   $('nav').className=stats?'stats':'';
   $('#tabStats').replaceChildren('Total',...(backupDue()?[el('i',{role:'img','aria-label':'Backup due'})]:[]));
@@ -664,6 +664,17 @@ function viewOther(k){
     ahead&&!rest&&el('button',{class:'plain prefs',onclick:openPrefs},'Change order for this day'),
     el('button',{class:'plain prefs',onclick:()=>{ui.day=null;render();}},'Back to today')
   ].filter(Boolean);
+}
+/* The quotes share one size: the largest at which none needs a third line. Measured once for each screen width. */
+let sayWidth=0;
+function fitQuotes(){
+  const quotes=[...document.querySelectorAll('.habit .say')],w=$('#main').clientWidth;
+  if(!quotes.length||w===sayWidth) return;
+  sayWidth=w;
+  for(let size=15;size>=12.5;size-=.5){
+    $('#main').style.setProperty('--say',size+'px');
+    if(quotes.every(q=>q.offsetHeight<size*1.4*2.5)) break;
+  }
 }
 function viewToday(){
   if(ui.day) return viewOther(ui.day);
@@ -1011,6 +1022,7 @@ if(window.visualViewport) visualViewport.addEventListener('resize',()=>{   // ke
   const kb=visualViewport.scale<1.05&&innerHeight-visualViewport.height>120;   // ignore pinch-zoom
   $('#app').style.height=kb?visualViewport.height+'px':'';$('#app').classList.toggle('typing',kb);if(kb){scrollTo(0,0);const a=document.activeElement;if(a?.closest('.amount')) a.scrollIntoView({block:'center'});}
 });
+document.fonts?.ready.then(()=>{sayWidth=0;fitQuotes();});addEventListener('resize',fitQuotes);
 new ResizeObserver(()=>$('#app').style.setProperty('--foot',$('#foot').offsetHeight+'px')).observe($('#foot'));
 const found=load();db=found||fresh();arrange();
 loadChord();settle();render();stayAwake();setInterval(beat,250);rescue(!!found);
