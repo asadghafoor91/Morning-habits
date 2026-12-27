@@ -162,22 +162,21 @@ nav i{display:inline-block;width:8px;height:8px;border-radius:50%;background:var
 .pastbody{display:flex;align-items:center;gap:12px}
 .pastbody>div{flex:1;min-width:0}
 .edit{min-width:56px;min-height:44px;color:var(--link);font-weight:600;font-size:15px;text-align:right}
-.inrow{grid-column:1/-1;margin:0 4px 16px 0}
-.inrow .pick{flex:1}
 
 /* weekend */
 .check.row{grid-column:1/-1;display:flex;align-items:flex-start;gap:12px;text-align:left;padding-bottom:14px;min-height:0}
 .check.row .ring{flex:none}
-.pick{height:44px;min-width:56px;border-radius:16px;background:rgba(154,101,0,.13);font-size:17px;font-weight:600}
-.pick[aria-pressed=true]{background:var(--gold);box-shadow:inset 0 0 0 1.5px var(--edge)}
-.wtitle{margin:24px 0 8px}
-.wcard{background:var(--panel);border-radius:24px;padding:0 16px}
-.wday{display:flex;align-items:center;gap:12px;min-height:72px}
-.wday+.wday{border-top:1px solid var(--line)}
-.wday>span{flex:1;min-width:0}
-.wday strong{flex:1;min-width:0;font-size:17px;font-weight:600}
-.wday label{display:grid;justify-items:center;font-size:13px;color:var(--soft);padding:8px 0 6px}
-.wday input{width:72px;height:44px;border-radius:16px;border:1.5px solid rgba(110,78,36,.6);background:#fff;color:var(--ink);text-align:center;font-size:19px}
+.pick,.amount{height:44px;border-radius:22px;background:var(--panel);box-shadow:inset 0 0 0 1.5px var(--line);font-size:15px;font-weight:600}
+.pick{min-width:64px;padding:0 18px}
+.pick[aria-pressed=true],.amount.full{background:var(--gold);box-shadow:inset 0 0 0 1.5px var(--edge)}
+.amount{display:flex;align-items:center;padding-right:16px;font-weight:400;color:var(--soft);cursor:text}
+.amount.full{color:var(--ink)}
+.amount input{width:58px;height:44px;border:0;border-radius:22px;background:none;text-align:right;padding:0 7px 0 0;font-size:17px;font-weight:600;color:var(--ink)}
+.amount input::placeholder{color:var(--soft);font-weight:400}
+.amount input:focus{outline:0}
+.amount:focus-within{outline:2.5px solid var(--link);outline-offset:1px}
+.ask>div{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.pastbody+.ask{grid-column:2;padding-bottom:16px;margin-top:-8px}
 
 /* order and sound */
 .prefs{display:block;width:100%;margin-top:16px}
@@ -281,7 +280,7 @@ const HABITS=[
   {id:'reading',  name:'Reading',   min:30,short:10,who:'I am a reader',say:'How fun is it that I get to read!'},
   {id:'meditate', name:'Meditation',min:10,short:5,who:'I am a meditator who controls their attention',say:'Attention is all I have.'}
 ];
-const VERSION=24;                                  // keep in step with sw.js
+const VERSION=25;                                  // keep in step with sw.js
 const KEY='morning-habits', NUDGE_DAYS=14, USUAL=HABITS.map(h=>h.id);
 const inOrder=k=>(db.orders[k]||USUAL).map(id=>HABITS.find(h=>h.id===id));   // a changed order belongs to one day only
 const arrange=()=>{const o=inOrder(today());HABITS.sort((a,b)=>o.indexOf(a)-o.indexOf(b));};   // HABITS itself is always in today's order
@@ -698,11 +697,13 @@ function viewToday(){
     !rest&&el('button',{class:'plain prefs',onclick:openPrefs},'Change order')
   ].filter(Boolean);
 }
+/* A number with its unit in one small pill. It turns gold once it holds something, like everything else that is done. */
 function numberBox(k,id,f,word,label){
   const i=el('input',{type:'text',inputmode:'numeric',maxlength:4,autocomplete:'off',placeholder:'0','aria-label':label,'data-for':id,
-    oninput:()=>{i.value=i.value.replace(/\D/g,'');const e=dayEntry(k,id);e[f]=+i.value||0;saveEntry(k,e);},
+    oninput:()=>{i.value=i.value.replace(/\D/g,'');const e=dayEntry(k,id);e[f]=+i.value||0;saveEntry(k,e);show();},
     onkeydown:ev=>{if(ev.key==='Enter') i.blur();}});
-  i.value=entry(k,id)?.[f]||'';return el('label',{},i,word);
+  const pill=el('label',{class:'amount'},i,word),show=()=>pill.classList.toggle('full',+i.value>0);
+  i.value=entry(k,id)?.[f]||'';show();return pill;
 }
 /* An earlier workday: every row reads the same, Done or Not done. The circle changes that; Edit opens the numbers. */
 function pastRow(k,h){
@@ -714,30 +715,32 @@ function pastRow(k,h){
   return el('li',{class:'habit'+(done?' done':''),'data-id':h.id},check,
     el('div',{class:'body pastbody'},el('div',{},el('span',{class:'name'},h.name),el('span',{class:'who'},done?'Done':'Not done')),
       el('button',{class:'edit','aria-expanded':String(open),'aria-label':(open?'Close ':'Edit ')+h.name,onclick:()=>{ui.edit=open?null:h.id;render();}},open?'Close':'Edit')),
-    open&&el('div',{class:'wcard inrow'},el('div',{class:'wday'},pick('Done',true),pick('Not done',false)),
-      done&&el('div',{class:'wday'},el('span',{},'How much?'),h.id==='reading'&&numberBox(k,h.id,'pages','pages',h.name+' pages'+on),numberBox(k,h.id,'min','minutes',h.name+' minutes'+on))));
+    open&&el('div',{class:'ask'},el('div',{},pick('Done',true),pick('Not done',false)),
+      done&&el('div',{},h.id==='reading'&&numberBox(k,h.id,'pages','pages',h.name+' pages'+on),numberBox(k,h.id,'min','minutes',h.name+' minutes'+on))));
 }
 /* Friday and Saturday, today's or an earlier one: three things to tick off and two questions, with no timers. */
 function weekendRows(k){
   const name=toDate(k).toLocaleDateString('en-GB',{weekday:'long'});
-  /* Yes or No first; how much only after a Yes. */
-  const question=(id,doing,ask,...boxes)=>{
-    const e=entry(k,id),yes=!!e?.done;
-    const pick=(word,on)=>el('button',{class:'pick','aria-pressed':String(on),'aria-label':word+', '+doing+' on '+name,onclick:()=>{
-      const x=dayEntry(k,id);x.done=word==='Yes';if(x.done) delete x.no;else{x.no=true;x.min=x.pages=0;}
-      saveEntry(k,x);render();if(x.done) $('[data-for='+id+']')?.focus();}},word);
-    return [el('h2',{class:'wtitle'},'Did you spend any '+doing+'?'),el('div',{class:'wcard'},
-      el('div',{class:'wday'},el('strong',{},name),pick('Yes',yes),pick('No',!!e?.no&&!yes)),
-      yes&&el('div',{class:'wday'},el('span',{},ask),...boxes.map(f=>numberBox(k,id,f,f==='min'?'minutes':f,(f==='min'?'minutes':f)+', '+doing+' on '+name))))];
+  /* Yes or No first; how much only after a Yes. The circle is the same answer. */
+  const question=(id,doing,...boxes)=>{
+    const h=byId(id),e=entry(k,id),yes=!!e?.done;
+    const answer=on=>{const x=dayEntry(k,id);x.done=on;if(on) delete x.no;else x.no=true;saveEntry(k,x);render();
+      if(on){celebrate($('[data-id='+id+'] .ring'));if(!yes) $('[data-for='+id+']')?.focus();}};
+    const pick=(word,on)=>el('button',{class:'pick','aria-pressed':String(on),'aria-label':word+', '+doing+' on '+name,onclick:()=>{if(!on) answer(word==='Yes');}},word);
+    const check=el('button',{class:'check','aria-pressed':String(yes),'aria-label':h.name+' done',onclick:()=>answer(!yes)});check.append(ringed(''));
+    return el('li',{class:'habit'+(yes?' done':''),'data-id':id},check,
+      el('div',{class:'body'},el('span',{class:'name'},h.name),el('span',{class:'who'},'Did you spend any '+doing+'?'),
+        el('div',{class:'ask'},el('div',{},pick('Yes',yes),pick('No',!!e?.no&&!yes)),
+          yes&&el('div',{},...boxes.map(f=>{const word=f==='min'?'minutes':f;return numberBox(k,id,f,word,word+', '+doing+' on '+name);})))));
   };
   return [el('ul',{class:'habits'},...['journal','checklist','meditate'].map(byId).map(h=>{
       const done=isDone(k,h.id),check=el('button',{class:'check row','aria-pressed':String(done),'aria-label':h.name+' done',onclick:()=>{
         const e=dayEntry(k,h.id);e.done=!done;e.min=done?0:h.min;saveEntry(k,e);render();if(!done) celebrate($('[data-id='+h.id+'] .ring'));}});
       check.append(ringed(''),el('span',{},el('span',{class:'name'},h.name),el('span',{class:'who'},h.who)));
       return el('li',{class:'habit'+(done?' done':''),'data-id':h.id},check);
-    })),
-    ...question('ai','focused time building with AI','How many minutes?','min'),
-    ...question('reading','time reading','How much?','pages','min')];
+    }),
+    question('ai','focused time building with AI','min'),
+    question('reading','time reading','pages','min'))];
 }
 const dayEntry=(k,id)=>(db.log[k]??={})[id]??={done:false,min:0,note:'',pages:0};
 function saveEntry(k,e){e.at=Date.now();if(e.done&&k<db.since) db.since=k;save();}
@@ -1006,7 +1009,7 @@ for(const e of ['visibilitychange','pageshow','focus']) addEventListener(e,()=>{
 addEventListener('storage',e=>{if(e.key===KEY){db=load()||db;arrange();render();}});
 if(window.visualViewport) visualViewport.addEventListener('resize',()=>{   // keep the page count above the keyboard
   const kb=visualViewport.scale<1.05&&innerHeight-visualViewport.height>120;   // ignore pinch-zoom
-  $('#app').style.height=kb?visualViewport.height+'px':'';$('#app').classList.toggle('typing',kb);if(kb){scrollTo(0,0);const a=document.activeElement;if(a?.closest('.wday')) a.scrollIntoView({block:'center'});}
+  $('#app').style.height=kb?visualViewport.height+'px':'';$('#app').classList.toggle('typing',kb);if(kb){scrollTo(0,0);const a=document.activeElement;if(a?.closest('.amount')) a.scrollIntoView({block:'center'});}
 });
 new ResizeObserver(()=>$('#app').style.setProperty('--foot',$('#foot').offsetHeight+'px')).observe($('#foot'));
 const found=load();db=found||fresh();arrange();
