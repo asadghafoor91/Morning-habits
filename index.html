@@ -276,11 +276,11 @@ const HABITS=[
   {id:'journal',  name:'Journaling',min:10,short:2,who:'I am a writer and reflector',say:'Writing makes you a better thinker and a better problem solver.'},
   {id:'checklist',name:'Checklist', min:10,short:3,who:'I make lists and I control my days',say:'Checklists help you control the day.'},
   {id:'ai',       name:'AI',        min:30,short:10,who:'I harness AI to become 100x my impact on my goals',extra:'build or do something',
-    say:'History favors those who learn to harness and use the frontier technologies of their time.'},
+    say:'History favors those who use and shape the frontier technologies of their time.'},
   {id:'reading',  name:'Reading',   min:30,short:10,who:'I am a reader',say:'How fun is it that I get to read!'},
   {id:'meditate', name:'Meditation',min:10,short:5,who:'I am a meditator who controls their attention',say:'Attention is all I have.'}
 ];
-const VERSION=27;                                  // keep in step with sw.js
+const VERSION=28;                                  // keep in step with sw.js
 const KEY='morning-habits', NUDGE_DAYS=14, USUAL=HABITS.map(h=>h.id);
 const inOrder=k=>(db.orders[k]||USUAL).map(id=>HABITS.find(h=>h.id===id));   // a changed order belongs to one day only
 const arrange=()=>{const o=inOrder(today());HABITS.sort((a,b)=>o.indexOf(a)-o.indexOf(b));};   // HABITS itself is always in today's order
