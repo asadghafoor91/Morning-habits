@@ -19,4 +19,4 @@ To put it online: repository **Settings → Pages → Deploy from a branch → m
 - Icon: from ['David' by Michelangelo](https://commons.wikimedia.org/wiki/File:%27David%27_by_Michelangelo_Fir_JBU004.jpg) by Jörg Bittner Unna, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/); cropped, cut out and made black and white.
 - Inter typeface: The Inter Project Authors, SIL Open Font License 1.1. https://github.com/rsms/inter
 
-The five habits run Sunday to Thursday. Friday and Saturday have their own screen: one 2-hour block of building with AI per weekend (`BLOCK_EACH_DAY` in `index.html` changes that to one a day) and the pages and minutes read each day. The arrows beside the date, or a sideways swipe, show earlier days.
+The five habits run Sunday to Thursday. Friday and Saturday have their own screen: one 2-hour block of building with AI per weekend (`BLOCK_EACH_DAY` in `index.html` changes that to one a day) and the pages and minutes read each day. The strip of dates at the top, or a sideways swipe, shows other days, up to 12 weeks ahead.

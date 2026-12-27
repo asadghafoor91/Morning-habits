@@ -143,21 +143,27 @@ nav i{display:inline-block;width:8px;height:8px;border-radius:50%;background:var
 .typing #run{display:none}
 
 /* moving between days */
-.days{display:flex;align-items:center;justify-content:center;gap:4px;margin:-8px 0 -4px;padding-bottom:0}
-.days h1{min-width:184px}
-.step{width:48px;height:44px;display:grid;place-items:center;color:var(--link)}
-.step svg{width:10px;height:17px}
-.step:disabled{opacity:.25}
+.days{display:flex;align-items:center;margin:0 -12px 8px}
+.step{flex:none;width:32px;height:56px;display:grid;place-items:center;color:var(--link)}
+.step svg{width:9px;height:15px}
+.strip{flex:1;min-width:0;display:flex;overflow-x:auto;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;scrollbar-width:none}
+.strip::-webkit-scrollbar{display:none}
+.wk{flex:0 0 100%;display:flex;scroll-snap-align:start;scroll-snap-stop:always}
+.date{position:relative;flex:1;min-width:0;height:60px;border-radius:16px;padding:4px 0 8px}
+.date small{display:block;font-size:12px;line-height:1.3;color:var(--soft)}
+.date b{display:block;font-size:18px;line-height:1.3;font-weight:400}
+.date.today-is b{color:var(--link);font-weight:700}
+.date[aria-current]{background:var(--panel)}
+.date[aria-current] small,.date[aria-current] b{font-weight:700}
+.date.some::after{content:"";position:absolute;left:50%;bottom:5px;width:4px;height:4px;margin-left:-2px;border-radius:50%;background:var(--link)}
+.date:disabled{opacity:.35}
 
 /* weekend reading */
 .wtitle{margin:24px 0 8px}
-.wread{background:var(--panel);border-radius:24px;padding:0 16px}
-.wday{display:flex;align-items:center;gap:12px;min-height:72px}
-.wday+.wday{border-top:1px solid var(--line)}
+.wday{background:var(--panel);border-radius:24px;padding:0 16px;display:flex;align-items:center;gap:12px;min-height:72px}
 .wday strong{flex:1;font-size:17px;font-weight:600}
 .wday label{display:grid;justify-items:center;font-size:13px;color:var(--soft);padding:8px 0 6px}
 .wday input{width:72px;height:44px;border-radius:16px;border:1.5px solid rgba(110,78,36,.6);background:#fff;color:var(--ink);text-align:center;font-size:19px}
-.soon{color:var(--soft);font-size:15px}
 
 /* order and sound */
 .prefs{display:block;width:100%;margin-top:16px}
@@ -267,7 +273,7 @@ const HABITS=[
 const BLOCK_EACH_DAY=false;                        // false: one block per weekend, on either day. true: one on each day
 const BLOCK={id:'block',name:'Build with AI',min:120,short:120,who:'2 hours, focused and uninterrupted'};
 const EXTRAS=[BLOCK,{id:'wread',name:'Weekend reading',min:0,short:0}];
-const VERSION=18;                                  // keep in step with sw.js
+const VERSION=19;                                  // keep in step with sw.js
 const KEY='morning-habits', NUDGE_DAYS=14, USUAL=HABITS.map(h=>h.id);
 const arrange=()=>{const o=db.order||USUAL;HABITS.sort((a,b)=>o.indexOf(a.id)-o.indexOf(b.id));};   // the user's own order
 const $=s=>document.querySelector(s);
@@ -608,9 +614,11 @@ function votesFor(id,after=''){let n=0;for(const [k,d] of Object.entries(db.log)
 const sinceBreak=id=>votesFor(id,lastBreak(k=>isDone(k,id)).broke||'');   // votes since the streak last broke
 
 function render(){
-  const m=$('#main'),y=m.scrollTop,same=m.dataset.tab===ui.tab;
+  const m=$('#main'),y=m.scrollTop,same=m.dataset.tab===ui.tab,was=$('#strip'),x=was?.scrollLeft,on=ui.day||today();
   m.dataset.tab=ui.tab;
   m.replaceChildren(...(ui.tab==='today'?viewToday():viewStats()));
+  const strip=$('#strip');                         // stay where the finger left it, unless another day was chosen
+  if(strip){strip.scrollLeft=was?.dataset.on===on?x:strip.querySelector('[data-week="'+sundayOf(on)+'"]').offsetLeft-strip.firstChild.offsetLeft;strip.dataset.on=on;}
   m.scrollTop=same?y:0;
   const stats=ui.tab==='stats';
   $('#dock').hidden=(stats||!!ui.day)&&!db.session&&!db.todo.length&&!ui.just;
@@ -619,40 +627,53 @@ function render(){
   $('nav').className=stats?'stats':'';
   $('#tabStats').replaceChildren('Total',...(backupDue()?[el('i',{role:'img','aria-label':'Backup due'})]:[]));
 }
-/* Earlier days: the arrows beside the date, or a sideways swipe. They are for looking back, so nothing there starts a timer. */
+/* Other days: tap one in the strip, or swipe the page sideways. They are for looking, so nothing there starts a timer. */
+const WEEKS_AHEAD=12;
 const firstDay=()=>Object.keys(db.log).reduce((a,k)=>k<a?k:a,db.since);
-function goDay(n){
-  const to=addDays(ui.day||today(),n);
-  if(to>today()||to<firstDay()) return;
-  ui.day=to===today()?null:to;render();
+const sundayOf=k=>addDays(k,-toDate(k).getDay());
+const lastDay=()=>addDays(sundayOf(today()),WEEKS_AHEAD*7+6);
+function showDay(k){
+  if(k>lastDay()||k<firstDay()) return;
+  ui.day=k===today()?null:k;render();$('#main').scrollTop=0;
 }
+const goDay=n=>showDay(addDays(ui.day||today(),n));
+const anyDone=k=>Object.values(db.log[k]||{}).some(e=>e.done);
+/* One week fills the strip. It scrolls by itself under the finger and stops at whole weeks. */
 function dayHeader(k){
-  const arrow=(n,label,path,on)=>{
-    const b=el('button',{class:'step','aria-label':label,disabled:!on,onclick:()=>goDay(n)});
+  const strip=el('div',{class:'strip',id:'strip'});
+  for(let sun=sundayOf(firstDay());sun<=lastDay();sun=addDays(sun,7))
+    strip.append(el('div',{class:'wk','data-week':sun},...[0,1,2,3,4,5,6].map(i=>{
+      const day=addDays(sun,i),d=toDate(day);
+      return el('button',{class:'date'+(anyDone(day)?' some':'')+(day===today()?' today-is':''),'aria-label':nice(day)+(day===today()?', today':''),'aria-current':day===k?'date':null,
+        disabled:day<firstDay(),onclick:()=>showDay(day)},el('small',{},d.toLocaleDateString('en-GB',{weekday:'short'})),el('b',{class:'num'},String(d.getDate())));
+    })));
+  const arrow=(n,label,path)=>{
+    const b=el('button',{class:'step','aria-label':label,onclick:()=>strip.scrollBy({left:n*strip.clientWidth,behavior:'smooth'})});
     b.innerHTML='<svg viewBox="0 0 12 20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+path+'"/></svg>';return b;
   };
-  return el('header',{class:'today days'},arrow(-1,'Previous day','M10 2L2 10l8 8',k>firstDay()),el('h1',{'aria-live':'polite'},nice(k)),arrow(1,'Next day','M2 2l8 8-8 8',k<today()));
+  return [el('header',{class:'today'},el('h1',{'aria-live':'polite'},nice(k))),
+    el('div',{class:'days'},arrow(-1,'Previous week','M10 2L2 10l8 8'),strip,arrow(1,'Next week','M2 2l8 8-8 8'))];
 }
-function viewPast(k){
-  const rest=!counts(k),shown=rest?HABITS.filter(h=>isDone(k,h.id)):HABITS,n=HABITS.filter(h=>isDone(k,h.id)).length;
-  const [,...top]=masthead('',['lahore','','Lahore'],['harvard','','Harvard Square'],...(rest?[blockDay(k)?'1':'0','of 1 block done']:[String(n),'of 5 done']));
-  return [dayHeader(k),...top,rest&&blockRow(k,true),
+function viewOther(k){
+  const rest=!counts(k),ahead=k>today(),shown=rest?HABITS.filter(h=>isDone(k,h.id)):HABITS,n=HABITS.filter(h=>isDone(k,h.id)).length;
+  const [,...top]=masthead('',['lahore','','Lahore'],['harvard','','Harvard Square'],...(ahead&&!rest?['5','habits planned']:rest?[blockDay(k)?'1':'0','of 1 block done']:[String(n),'of 5 done']));
+  return [...dayHeader(k),...top,rest&&blockRow(k,true),
     shown.length>0&&el('ul',{class:'habits past'},...shown.map(h=>{
       const e=entry(k,h.id),done=isDone(k,h.id),ring=el('span',{class:'check'});ring.append(ringed(''));
       return el('li',{class:'habit'+(done?' done':'')},ring,el('div',{class:'body'},el('span',{class:'top'},el('span',{class:'name'},h.name)),
-        el('span',{class:'who'},done?plural(e.min,'minute')+(e.pages?' · '+plural(e.pages,'page'):''):'Not done'),
+        el('span',{class:'who'},done?plural(e.min,'minute')+(e.pages?' · '+plural(e.pages,'page'):''):ahead?plural(h.min,'minute'):'Not done'),
         done&&e.note.trim()&&el('span',{class:'say'},e.note)));
     })),
-    ...(rest?readingRows(k):[]),
+    ...(rest&&!ahead?readingRow(k):[]),
     el('button',{class:'plain prefs',onclick:()=>{ui.day=null;render();}},'Back to today')
   ].filter(Boolean);
 }
 function viewToday(){
-  if(ui.day) return viewPast(ui.day);
+  if(ui.day) return viewOther(ui.day);
   const k=today(),rest=!counts(k),d=toDate(k),n=HABITS.filter(h=>isDone(k,h.id)).length,sun=addDays(k,-d.getDay());
   const iphone=/iPhone|iPad|iPod/.test(navigator.userAgent),installed=navigator.standalone||matchMedia('(display-mode:standalone)').matches;
   return [
-    dayHeader(k),...masthead('',['lahore','','Lahore'],['harvard','','Harvard Square'],...(rest?[blockDay(k)?'1':'0','of 1 block done']:[String(n),'of 5 done'])).slice(1),
+    ...dayHeader(k),...masthead('',['lahore','','Lahore'],['harvard','','Harvard Square'],...(rest?[blockDay(k)?'1':'0','of 1 block done']:[String(n),'of 5 done'])).slice(1),
     warn&&el('p',{class:'tip bad',role:'alert'},warn),
     iphone&&!installed&&el('p',{class:'tip'},'Before you start: tap Share, then “Add to Home Screen”, and always open the app from that icon. History saved here in Safari does not carry over.'),
     ...(rest?[blockRow(k)]:[
@@ -676,7 +697,7 @@ function viewToday(){
       return el('li',{class:'habit'+(done?' done':'')+(red?' red':'')+(db.session?.id===h.id?' active':'')+(waiting(k,h.id)?' wait':''),'data-id':h.id},check,
         done&&h.id==='reading'?el('button',{class:'body',onclick:()=>{ui.pages=k;render();$('#pages')?.focus();}},...inside):el('div',{class:'body'},...inside));
     }))]),
-    ...((rest||d.getDay()===0)?readingRows(k):[]),      // still asked on Sunday, for what was read late on Saturday
+    ...(rest?readingRow(k):[]),
     el('button',{class:'plain prefs',onclick:openPrefs},'Change order or sound')
   ].filter(Boolean);
 }
@@ -697,20 +718,16 @@ function tapBlock(){
   if(s?.id===BLOCK.id){saveNow();return;}
   markBlock(k,BLOCK.min);render();celebrate($('[data-id=block] .ring'));
 }
-/* What was read on Friday and on Saturday, in pages, minutes or both. */
-function readingRows(k){
-  const fri=fridayOf(k);
-  return [el('h2',{class:'wtitle'},'How much did you read?'),el('div',{class:'wread'},...[fri,addDays(fri,1)].map(day=>{
-    const name=toDate(day).toLocaleDateString('en-GB',{weekday:'long'}),e=entry(day,'wread');
-    if(day>today()) return el('div',{class:'wday'},el('strong',{},name),el('span',{class:'soon'},'Tomorrow'));
-    const box=(f,word)=>{
-      const i=el('input',{type:'text',inputmode:'numeric',maxlength:4,autocomplete:'off',placeholder:'0','aria-label':word+' read on '+name,
-        oninput:()=>{i.value=i.value.replace(/\D/g,'');noteReading(day,f,+i.value||0);},
-        onkeydown:ev=>{if(ev.key==='Enter') i.blur();}});
-      i.value=e?.[f]||'';return el('label',{},i,word);
-    };
-    return el('div',{class:'wday'},el('strong',{},name),box('pages','pages'),box('min','minutes'));
-  }))];
+/* What was read that day, in pages, minutes or both. */
+function readingRow(day){
+  const name=toDate(day).toLocaleDateString('en-GB',{weekday:'long'}),e=entry(day,'wread');
+  const box=(f,word)=>{
+    const i=el('input',{type:'text',inputmode:'numeric',maxlength:4,autocomplete:'off',placeholder:'0','aria-label':word+' read on '+name,
+      oninput:()=>{i.value=i.value.replace(/\D/g,'');noteReading(day,f,+i.value||0);},
+      onkeydown:ev=>{if(ev.key==='Enter') i.blur();}});
+    i.value=e?.[f]||'';return el('label',{},i,word);
+  };
+  return [el('h2',{class:'wtitle'},'How much did you read?'),el('div',{class:'wday'},el('strong',{},name),box('pages','pages'),box('min','minutes'))];
 }
 function noteReading(day,f,n){
   const e=(db.log[day]??={}).wread??={done:false,min:0,note:'',pages:0};
@@ -959,7 +976,7 @@ function beat(){
 }
 $('#tabToday').onclick=()=>{ui.tab='today';ui.day=null;render();};
 {let x0=null,y0=0;const m=$('#main');              // swipe right for the day before, left for the day after
-  m.addEventListener('touchstart',e=>{const t=e.touches[0];x0=ui.tab!=='today'||e.touches.length>1||e.target.closest('input')?null:t.clientX;y0=t.clientY;},{passive:true});
+  m.addEventListener('touchstart',e=>{const t=e.touches[0];x0=ui.tab!=='today'||e.touches.length>1||e.target.closest('input,.days')?null:t.clientX;y0=t.clientY;},{passive:true});
   m.addEventListener('touchend',e=>{if(x0===null) return;const t=e.changedTouches[0],dx=t.clientX-x0,dy=t.clientY-y0;x0=null;
     if(Math.abs(dx)>60&&Math.abs(dx)>2*Math.abs(dy)) goDay(dx>0?-1:1);},{passive:true});}
 $('#tabStats').onclick=()=>{ui.tab='stats';ui.pages=null;render();};
@@ -968,7 +985,7 @@ for(const e of ['visibilitychange','pageshow','focus']) addEventListener(e,()=>{
 addEventListener('storage',e=>{if(e.key===KEY){db=load()||db;arrange();render();}});
 if(window.visualViewport) visualViewport.addEventListener('resize',()=>{   // keep the page count above the keyboard
   const kb=visualViewport.scale<1.05&&innerHeight-visualViewport.height>120;   // ignore pinch-zoom
-  $('#app').style.height=kb?visualViewport.height+'px':'';$('#app').classList.toggle('typing',kb);if(kb){scrollTo(0,0);const a=document.activeElement;if(a?.closest('.wread')) a.scrollIntoView({block:'center'});}
+  $('#app').style.height=kb?visualViewport.height+'px':'';$('#app').classList.toggle('typing',kb);if(kb){scrollTo(0,0);const a=document.activeElement;if(a?.closest('.wday')) a.scrollIntoView({block:'center'});}
 });
 new ResizeObserver(()=>$('#app').style.setProperty('--foot',$('#foot').offsetHeight+'px')).observe($('#foot'));
 const found=load();db=found||fresh();arrange();
