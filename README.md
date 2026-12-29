@@ -1,15 +1,16 @@
 # Today
 
-A one-page tracker for a five-habit morning. No login, no server, no tracking.
+A one-page tracker for a five-habit morning. No login, no tracking.
 History is stored only on the phone; use **Total → Back up my history** to keep a copy elsewhere.
 
 When a timer ends the next one starts, and the finished habit waits to be ticked off. The vote counts on the tick.
 
-While a timer runs, the app plays one near-silent track with the sound placed at each finish, because iPhones freeze a locked page but let audio go on. It pauses other audio; **Change order → Sound when locked** turns it off.
+iPhones freeze a page when they lock or another app opens, so the finish alerts are notifications sent by a small Cloudflare service in `alerts/`. **Change order → Finish alerts** turns them off. With Today on screen, a piano chord plays instead. Nothing plays in the background, so dictation apps keep the microphone.
 
 - `index.html` – the whole app
 - `images/` – full-size pictures, loaded when one is tapped
-- `sw.js` – lets it open instantly and offline
+- `sw.js` – lets it open instantly and offline, and shows the finish alerts
+- `alerts/` – the service that sends them; the finish times of the running timers are all it is told
 - `manifest.webmanifest`, `david-*.png` – home-screen name and icon
 
 To put it online: repository **Settings → Pages → Deploy from a branch → main → / (root)**.

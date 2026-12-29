@@ -111,7 +111,9 @@ header span{color:var(--soft);white-space:nowrap}
 .clock{font-size:64px;line-height:1.15;font-weight:400;text-align:center;letter-spacing:-.02em}
 .mid{text-align:center}
 .mid strong{font-size:19px;font-weight:600}
-.hint{font-size:13px;color:var(--soft);text-align:center;margin:0 0 16px}
+.hint{display:block;width:100%;min-height:44px;font-size:14px;font-weight:600;color:var(--link);text-align:center;margin:-8px 0 8px}
+.hint[hidden]{display:none}
+.hint:disabled{color:var(--soft);font-weight:400}
 .allset{text-align:center}
 .allset strong{display:block;font-size:19px;font-weight:600}
 .allset span{color:var(--soft)}
@@ -178,7 +180,7 @@ nav i{display:inline-block;width:8px;height:8px;border-radius:50%;background:var
 .ask>div{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .habit>.ask{grid-column:2;padding-bottom:16px;margin-top:-8px}
 
-/* order and sound */
+/* order and alerts */
 .prefs{display:block;width:100%;margin-top:16px}
 #prefs{width:100%;max-width:520px;max-height:92%;margin:auto auto 0;border:0;border-radius:32px 32px 0 0;background:var(--bg);color:var(--ink);padding:24px 16px max(calc(env(safe-area-inset-bottom) + 4px),16px);overflow-y:auto;overscroll-behavior:contain}
 #prefs::backdrop{background:rgba(38,21,6,.5)}
@@ -192,7 +194,7 @@ nav i{display:inline-block;width:8px;height:8px;border-radius:50%;background:var
 .grip{width:60px;height:52px;display:grid;place-items:center;color:var(--soft);touch-action:none;cursor:grab}
 .grip svg{width:20px;height:14px}
 #usual{display:block;min-height:44px;margin:-16px auto 8px;color:var(--link);font-weight:600}
-#locked{width:100%;margin-bottom:24px}
+#alerts{width:100%;margin-bottom:24px}
 
 /* full-screen picture */
 .places img,.banner{cursor:pointer}
@@ -263,8 +265,8 @@ details[open] summary::after{content:"Hide"}
     <ol id="order"></ol>
     <button id="usual">Back to the usual order</button>
     </div>
-    <div id="soundPart">
-    <button class="switch" id="locked" role="switch"><span class="knob"><i></i></span><span>Sound when locked<small>Pauses other audio while a timer runs</small></span></button>
+    <div id="alertPart">
+    <button class="switch" id="alerts" role="switch"><span class="knob"><i></i></span><span>Finish alerts<small id="alertNote"></small></span></button>
     </div>
     <button class="big" id="closePrefs">Done</button>
   </dialog>
@@ -280,7 +282,7 @@ const HABITS=[
   {id:'reading',  name:'Reading',   min:30,short:10,who:'I am a reader',say:'How fun is it that I get to read!'},
   {id:'meditate', name:'Meditation',min:10,short:5,who:'I am a meditator who controls their attention',say:'Attention is all I have.'}
 ];
-const VERSION=28;                                  // keep in step with sw.js
+const VERSION=29;                                  // keep in step with sw.js
 const KEY='morning-habits', NUDGE_DAYS=14, USUAL=HABITS.map(h=>h.id);
 const inOrder=k=>(db.orders[k]||USUAL).map(id=>HABITS.find(h=>h.id===id));   // a changed order belongs to one day only
 const arrange=()=>{const o=inOrder(today());HABITS.sort((a,b)=>o.indexOf(a)-o.indexOf(b));};   // HABITS itself is always in today's order
@@ -302,7 +304,7 @@ const counts=k=>toDate(k).getDay()<=4;            // Sunday(0) to Thursday(4)
 
 /* ---------- storage: main copy + second copy ---------- */
 let db, warn='', mirrorReady=false;
-const fresh=()=>({v:1,since:today(),log:{},session:null,short:null,lastBackup:0,orders:{},locked:true,todo:[]});   // todo: finished, waiting to be ticked
+const fresh=()=>({v:1,since:today(),log:{},session:null,short:null,lastBackup:0,orders:{},alerts:true,todo:[]});   // todo: finished, waiting to be ticked
 const isObj=o=>o&&typeof o==='object'&&!Array.isArray(o);
 /* Versions 18 to 20 kept weekend building and reading under names of their own. They are now ordinary AI and reading entries. */
 function joinWeekend(day){
@@ -333,7 +335,7 @@ function clean(raw){                               // accept only well-formed da
   // up to version 19 one order served every day; it was last set on 27 December 2026
   for(const [k,o] of Object.entries(isObj(raw.orders)?raw.orders:{'2026-12-27':raw.order}))
     if(okDay(k)&&Array.isArray(o)&&o.length===USUAL.length&&USUAL.every(x=>o.includes(x))) out.orders[k]=o;
-  out.locked=raw.locked!==false;                    // sound even when the phone is locked
+  out.alerts=raw.alerts!==false;                    // a notification at each finish
   if(Array.isArray(raw.todo)) for(const t of raw.todo)
     if(isObj(t)&&byId(t.id)&&okDay(t.date)&&t.min>0&&!out.log[t.date]?.[t.id]?.done&&!out.todo.some(x=>x.id===t.id&&x.date===t.date)) out.todo.push({id:t.id,date:t.date,min:+t.min});
   return out;
@@ -415,9 +417,9 @@ let lock=null,audio=null;
 const left=s=>Math.max(0,s.endAt-Date.now());
 function begin(h,at=Date.now(),date=today()){const dur=lengthOf(h)*6e4;db.session={id:h.id,date,dur,endAt:at+dur};}
 const showActive=()=>$('.habit.active')?.scrollIntoView({block:'nearest'});
-function refresh(){save();stayAwake();render();showActive();}
+function refresh(){save();stayAwake();tell();render();showActive();}
 function start(h){begin(h);refresh();}
-function cancel(){db.session=null;if(track) track.last=0;refresh();}      // stop, no vote
+function cancel(){db.session=null;refresh();}      // stop, no vote
 function spent(){const s=db.session;return Math.max(1,Math.round((s.dur-left(s))/6e4));}   // minutes actually done
 function moveOn(at){                               // the next habit starts by itself
   const s=db.session,n=nextAfter(s.id,s.date);
@@ -433,12 +435,12 @@ function skip(){moveOn();refresh();}
 function settle(){                                 // returns true if something changed
   let s,changed=false,ring=false;
   while((s=db.session)&&s.endAt<=Date.now()){
-    const onTime=Date.now()-s.endAt<4000,heard=trackOn();   // heard: the track sounds by itself
+    const onTime=Date.now()-s.endAt<4000;
     if(isOpen(s.date,s.id)) db.todo.push({id:s.id,date:s.date,min:Math.round(s.dur/6e4)});
     if(onTime||s.date===today()) moveOn(s.endAt); else db.session=null;
-    changed=true;ring||=onTime&&!heard;
+    changed=true;ring||=onTime;
   }
-  if(changed){if(track&&!db.session) track.last=Date.now();save();stayAwake();if(ring) chime();}
+  if(changed){save();stayAwake();if(ring) chime();}
   return changed;
 }
 /* The reward: the vote lands only when the user ticks it off. */
@@ -464,7 +466,6 @@ function celebrate(ring){
   }
 }
 async function stayAwake(){
-  keepTrack();
   const want=!!db.session&&document.visibilityState==='visible';
   if(!want){const l=lock;lock=null;l?.release().catch(()=>{});return;}
   if(lock) return;
@@ -475,17 +476,19 @@ async function stayAwake(){
     l.addEventListener('release',()=>{if(lock===l) lock=null;});
   }catch(e){}
 }
-/* Under the clock only when something needs doing: the sound for a locked phone has not started. */
-let silentSince=0;
+/* Under the clock only when something needs doing: alerts not allowed yet, or not reaching the server. */
+let lateSince=0;
 function paintHint(){
-  if(!trackWanted()||trackOn()) silentSince=0; else silentSince||=Date.now();
-  const h=$('#hint');if(h) h.hidden=!silentSince||Date.now()-silentSince<4000||!$('#top').hidden;
+  const h=$('#hint');if(!h) return;
+  if(!alertsOn()||told===planOf(finishes())) lateSince=0; else lateSince||=Date.now();
+  const ask=canAlert&&db.alerts&&Notification.permission==='default',late=lateSince&&Date.now()-lateSince>8000;
+  h.hidden=!ask&&!late||!$('#top').hidden;h.disabled=!ask;
+  const say=ask?'Tap here for an alert when each habit finishes':'No alert for this timer yet. Check your internet.';
+  if(!h.hidden&&h.textContent!==say) h.textContent=say;
 }
 function wakeAudio(){                              // iPhones only allow sound after a tap
   try{audio??=new (window.AudioContext||window.webkitAudioContext)();
     if(audio.state!=='running') audio.resume().catch(()=>{});}catch(e){}
-  if(track) track.tried=0;
-  if(db.session) keepTrack();                      // a tap also lets a stopped track start again
 }
 /* The one sound: a single piano chord (C with an added D), as a small MP3 inside the page so it works offline.
    Mixed from the Salamander Grand Piano recordings by Alexander Holm, CC BY 3.0. */
@@ -510,85 +513,74 @@ function play(ctx,{tone,soft,notes},loud){
 let chord=null,quiet=0;                             // chord: the sound, decoded
 function strike(){const n=audio.createBufferSource();n.buffer=chord;n.connect(audio.destination);n.start();}
 async function chime(){
-  if(!audio||!chord) return;
+  if(!audio||!chord||document.visibilityState!=='visible') return;   // never from behind another app: it may be recording
   const as=navigator.audioSession;
   try{
     if(as) as.type='playback';                     // so it can be heard with the phone on silent
     if(audio.state!=='running') await audio.resume();
     strike();
   }catch(e){}
-  if(as){clearTimeout(quiet);quiet=setTimeout(()=>{if(!trackOn()) try{as.type='auto';}catch(e){}},6000);}
-}
-/* ---------- sound on a locked phone ----------
-   iPhones freeze the page when they lock, so nothing here could ring. They do keep playing audio that is already playing.
-   So each run of timers plays one long, near-silent track with the sound placed at each finish. */
-const RATE=16000,WAV=44;
-let track=null,ring=null;                          // ring: the sound as raw samples for the track
-const trackWanted=()=>!!db.session&&db.locked;
-const trackOn=()=>!!track&&trackWanted()&&!track.el.paused&&!!track.plan&&Math.abs(track.el.currentTime-trackTime())<4;
-const trackTime=()=>(Date.now()-track.from)/1000;
-/* every finish from now on, following the same rules as moveOn */
-function finishes(){
-  const s=db.session,out=[{id:s.id,at:s.endAt}];
-  for(let n=nextAfter(s.id,s.date);n;n=nextAfter(n.id,s.date)){const at=out.at(-1).at;out.push({id:n.id,at:at+lengthOf(n)*6e4});}
-  return out;
+  if(as){clearTimeout(quiet);quiet=setTimeout(()=>{try{as.type='auto';}catch(e){}},6000);}
 }
 async function loadChord(){                        // ready before it is needed
   try{
-    const c=new (window.OfflineAudioContext||window.webkitOfflineAudioContext)(1,RATE,RATE);
+    const c=new (window.OfflineAudioContext||window.webkitOfflineAudioContext)(1,16000,16000);
     chord=await c.decodeAudioData(Uint8Array.from(atob(CHORD),x=>x.charCodeAt(0)).buffer);
-    const f=chord.getChannelData(0),out=new Int16Array(f.length);
-    for(let i=0;i<f.length;i++) out[i]=Math.max(-1,Math.min(1,f[i]))*32767;
-    ring=new Blob([out]);
-  }catch(e){}
-  keepTrack();
-}
-/* Barely-there noise rather than true silence, which a phone may treat as nothing playing. One second, repeated by reference. */
-const HUSH=(()=>{const a=new Int16Array(RATE);for(let i=0;i<a.length;i++) a[i]=Math.random()*3-1;return new Blob([a]);})();
-function trackFile(ends){                          // ends: seconds from the start of the track
-  const parts=[];let at=0;    // at: bytes so far
-  const hush=to=>{while(at<to){const n=Math.min(HUSH.size,to-at);parts.push(n===HUSH.size?HUSH:HUSH.slice(0,n));at+=n;}};
-  for(const e of ends){hush(Math.max(at,Math.round(e*RATE)*2));parts.push(ring);at+=ring.size;}
-  hush(at+RATE*2);
-  const h=new DataView(new ArrayBuffer(WAV)),text=(o,t)=>[...t].forEach((c,i)=>h.setUint8(o+i,c.charCodeAt(0)));
-  text(0,'RIFF');h.setUint32(4,WAV-8+at,true);text(8,'WAVEfmt ');h.setUint32(16,16,true);h.setUint16(20,1,true);h.setUint16(22,1,true);
-  h.setUint32(24,RATE,true);h.setUint32(28,RATE*2,true);h.setUint16(32,2,true);h.setUint16(34,16,true);text(36,'data');h.setUint32(40,at,true);
-  return new Blob([h,...parts],{type:'audio/wav'});
-}
-/* Starts, corrects or stops the track so that it always matches the timer. Safe to call at any time. */
-function keepTrack(){
-  const as=navigator.audioSession,ms=navigator.mediaSession;
-  if(!trackWanted()){
-    if(track?.plan&&!ringingOut()){track.el.pause();track.el.removeAttribute('src');track.el.load();URL.revokeObjectURL(track.url);track.plan='';track.shown=0;
-      if(ms) ms.metadata=null;try{if(as) as.type='auto';}catch(e){}}
-    return;
-  }
-  if(!ring) return;                                // starts as soon as it is loaded
-  if(!track){
-    track={el:new Audio(),plan:'',from:0,tried:0};track.el.preload='auto';
-    for(const e of ['playing','pause']) track.el.addEventListener(e,paintHint);
-    if(ms) for(const a of ['play','pause','stop']) try{ms.setActionHandler(a,()=>{});}catch(e){}   // the lock-screen buttons must not silence the timer
-  }
-  const el=track.el,ends=finishes(),plan=ends.map(e=>e.id+e.at).join(';');
-  if(!(';'+track.plan).endsWith(';'+plan)){   // unless this is what remains of the same plan
-    if(track.url) URL.revokeObjectURL(track.url);
-    track.from=Date.now();track.plan=plan;track.tried=0;
-    el.src=track.url=URL.createObjectURL(trackFile(ends.map(e=>(e.at-track.from)/1000)));
-  }
-  const t=trackTime();
-  if(el.readyState&&Math.abs(el.currentTime-t)>1.5) el.currentTime=t;
-  if(el.paused&&!el.ended&&Date.now()-track.tried>900){
-    track.tried=Date.now();try{if(as) as.type='playback';}catch(e){}   // heard on silent, and allowed to go on when locked
-    el.play().then(keepTrack,()=>{});
-  }
-  const now=db.session;
-  if(ms&&!el.paused&&track.shown!==now.endAt) try{                 // the lock screen shows the habit and its time
-    track.shown=now.endAt;
-    ms.metadata=new MediaMetadata({title:byId(now.id).name,artist:'Today',artwork:[{src:'david-512.png',sizes:'512x512',type:'image/png'}]});
-    ms.setPositionState({duration:now.dur/1000,position:Math.max(0,now.dur-left(now))/1000,playbackRate:1});
   }catch(e){}
 }
-const ringingOut=()=>track.last&&Date.now()-track.last<7000;   // let the final sound fade before stopping
+/* ---------- alerts ----------
+   iPhones freeze the page when they lock or another app opens, so nothing here could ring. Instead the page gives
+   its finish times to a small server (the alerts folder), which sends a notification at each one. */
+const ALERTS='https://today-alerts.asad-walker1.workers.dev',ALERTS_KEY='today-alerts';
+const canAlert='serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;   // on an iPhone, only from the home screen
+const alertsOn=()=>canAlert&&db.alerts&&Notification.permission==='granted';
+/* every finish from now on, following the same rules as moveOn */
+function finishes(){
+  const s=db.session,out=[];if(!s||!alertsOn()) return out;
+  for(let h=byId(s.id),at=s.endAt;h;){
+    const n=nextAfter(h.id,s.date),min=n&&lengthOf(n);
+    out.push({at,title:h.name+' is done',body:n?n.name+' has started: '+plural(min,'minute')+'.':'That was the last one. Open Today to tick it off.'});
+    at+=min*6e4;h=n;
+  }
+  return out;
+}
+const planOf=ends=>ends.map(e=>e.at+' '+e.title).join(';');
+const mine=(()=>{try{const m=JSON.parse(localStorage.getItem(ALERTS_KEY));if(m?.id) return m;}catch(e){}
+  return {id:[...crypto.getRandomValues(new Uint8Array(16))].map(b=>b.toString(16).padStart(2,'0')).join(''),told:'',key:''};})();
+const keepMine=()=>{mine.told=told;try{localStorage.setItem(ALERTS_KEY,JSON.stringify(mine));}catch(e){}};
+let told=mine.told||'',telling=false,tellAfter=0;   // told: the plan the server has
+async function subscription(){
+  const reg=await Promise.race([navigator.serviceWorker.ready,new Promise((_,no)=>setTimeout(no,10000))]);
+  const old=await reg.pushManager.getSubscription();if(old) return old;
+  if(!mine.key){mine.key=(await (await fetch(ALERTS+'/key')).json()).key;keepMine();}
+  const raw=atob(mine.key.replace(/-/g,'+').replace(/_/g,'/'));
+  return reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:Uint8Array.from(raw,c=>c.charCodeAt(0))});
+}
+/* Keeps the server's plan the same as the timer's. Safe to call at any time; tries again every 5 seconds until it works. */
+async function tell(hello){
+  if(telling||!hello&&Date.now()<tellAfter) return;
+  const ends=finishes(),plan=planOf(ends);
+  if(!hello&&(told===plan||plan&&told.endsWith(';'+plan))){if(told!==plan){told=plan;keepMine();} return;}   // unchanged, or what remains of the same plan
+  if(!hello&&!plan&&told.split(';').every(x=>parseInt(x)<=Date.now())){told='';keepMine();return;}   // all finished: a message now could overtake the last alert
+  telling=true;tellAfter=Date.now()+5000;
+  try{
+    const sub=ends.length||hello?await subscription():null,k=sub?.toJSON().keys;
+    const r=await fetch(ALERTS+'/plan',{method:'POST',keepalive:true,body:JSON.stringify(
+      {id:mine.id,n:Date.now(),ends,hello:!!hello,sub:sub&&{endpoint:sub.endpoint,p256dh:k.p256dh,auth:k.auth}})});
+    const {result}=await r.json();
+    if(result==='ok'||result==='older'){told=plan;tellAfter=0;keepMine();}
+    else if(result==='gone'||result==='refused'){await sub?.unsubscribe();mine.key='';keepMine();}   // this address no longer works: make a new one next time
+  }catch(e){}
+  telling=false;
+  if(!tellAfter) tell();                           // the timer may have changed meanwhile
+}
+async function allowAlerts(){                      // needs a tap: phones only ask then
+  db.alerts=true;save();
+  try{if(await Notification.requestPermission()==='granted') await tell(true);}catch(e){}
+  paintHint();if($('#prefs').open) drawPrefs();
+}
+/* Old alerts leave the lock screen once Today is open. */
+const clearAlerts=()=>{if(canAlert&&document.visibilityState==='visible') navigator.serviceWorker.getRegistration().then(r=>r?.getNotifications?.()).then(l=>l?.forEach(n=>n.close())).catch(()=>{});};
 
 function tap(){                                    // the small "pop" when something is ticked off
   if(audio) try{play(audio,{tone:WOOD,soft:.002,notes:[[0,784],[.08,1174.7]]},.22);}catch(e){}
@@ -798,7 +790,7 @@ function drawDock(){
     run.replaceChildren(el('p',{class:'mid'},el('strong',{},h.name+(h.extra?': '+h.extra:'')),el('span',{class:'who'},h.who)),
       el('p',{class:'clock num',id:'clock',role:'timer'}),
       el('div',{class:'bar'},el('div',{class:'fill',id:'fill'})),
-      el('p',{class:'hint',id:'hint',hidden:true},'Tap anywhere so it can sound when your phone locks.'),
+      el('button',{class:'hint',id:'hint',hidden:true,onclick:allowAlerts}),
       el('div',{class:'pair'},el('button',{class:'plain',onclick:skip},'Skip'),el('button',{class:'big',onclick:saveNow},'Save'),el('button',{class:'plain',onclick:cancel},'Cancel')));
     paint();return;
   }
@@ -810,7 +802,7 @@ function drawDock(){
       el('span',{class:'knob'},el('i')),el('span',{},'Short',el('small',{},open.reduce((n,x)=>n+x.short,0)+' min')))));
 }
 
-/* ---------- order and sound ---------- */
+/* ---------- order and alerts ---------- */
 function openPrefs(){drawPrefs();$('#prefs').showModal();}
 const orderDay=()=>ui.day||today();               // the day whose order is being changed
 function setOrder(ids,moved){
@@ -833,7 +825,7 @@ function moveHabit(from,to){
 }
 function drawPrefs(){
   const k=orderDay();
-  $('#orderPart').hidden=!counts(k);$('#soundPart').hidden=k!==today();
+  $('#orderPart').hidden=!counts(k);$('#alertPart').hidden=k!==today();
   $('#orderNote').textContent='Drag the lines on the right. This changes '+(k===today()?'today':nice(k))+' only.';
   $('#order').replaceChildren(...inOrder(k).map((h,i)=>{
     const grip=el('button',{class:'grip','aria-label':'Move '+h.name+'. Drag, or use the up and down arrow keys.'});
@@ -856,8 +848,9 @@ function drawPrefs(){
     return li;
   }));
   $('#usual').hidden=!db.orders[k];
-  $('#locked').setAttribute('aria-checked',String(db.locked));
-  $('#locked').onclick=()=>{db.locked=!db.locked;save();drawPrefs();stayAwake();render();};
+  $('#alerts').setAttribute('aria-checked',String(alertsOn()));
+  $('#alertNote').textContent=!canAlert?'Open Today from your home screen to use these':Notification.permission==='denied'?'Turn on in Settings, Notifications, Today':'When each habit ends, even if locked';
+  $('#alerts').onclick=()=>{if(!canAlert) return;if(alertsOn()){db.alerts=false;save();tell();drawPrefs();render();} else allowAlerts();};
 }
 function paint(){
   const s=db.session,c=$('#clock');if(!s||!c) return;
@@ -1000,7 +993,7 @@ function beat(){
   if(newDay){shown=today();ui.day=null;arrange();}
   if(changed||newDay){render();if(changed) showActive();} else paint();
   paintHint();
-  if(track||trackWanted()) keepTrack();
+  tell();
 }
 $('#tabToday').onclick=()=>{ui.tab='today';ui.day=null;render();};
 {let x0=null,y0=0;const m=$('#main');              // swipe right for the day before, left for the day after
@@ -1009,7 +1002,7 @@ $('#tabToday').onclick=()=>{ui.tab='today';ui.day=null;render();};
     if(Math.abs(dx)>60&&Math.abs(dx)>2*Math.abs(dy)) goDay(dx>0?-1:1);},{passive:true});}
 $('#tabStats').onclick=()=>{ui.tab='stats';ui.pages=null;render();};
 document.addEventListener('click',wakeAudio,true);
-for(const e of ['visibilitychange','pageshow','focus']) addEventListener(e,()=>{if(document.visibilityState==='visible') beat();stayAwake();},true);
+for(const e of ['visibilitychange','pageshow','focus']) addEventListener(e,()=>{if(document.visibilityState==='visible') beat();stayAwake();clearAlerts();},true);
 addEventListener('storage',e=>{if(e.key===KEY){db=load()||db;arrange();render();}});
 if(window.visualViewport) visualViewport.addEventListener('resize',()=>{   // keep the page count above the keyboard
   const kb=visualViewport.scale<1.05&&innerHeight-visualViewport.height>120;   // ignore pinch-zoom
