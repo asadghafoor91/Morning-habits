@@ -264,7 +264,7 @@ details[open] summary::after{content:"Hide"}
     <button id="usual">Back to the usual order</button>
     </div>
     <div id="soundPart">
-    <button class="switch" id="locked" role="switch"><span class="knob"><i></i></span><span>Sound when locked<small>Pauses other audio while a timer runs</small></span></button>
+    <button class="switch" id="locked" role="switch"><span class="knob"><i></i></span><span>Sound when locked<small>Pauses other audio while a timer runs, except during Checklist</small></span></button>
     </div>
     <button class="big" id="closePrefs">Done</button>
   </dialog>
@@ -280,7 +280,7 @@ const HABITS=[
   {id:'reading',  name:'Reading',   min:30,short:10,who:'I am a reader',say:'How fun is it that I get to read!'},
   {id:'meditate', name:'Meditation',min:10,short:5,who:'I am a meditator who controls their attention',say:'Attention is all I have.'}
 ];
-const VERSION=28;                                  // keep in step with sw.js
+const VERSION=29;                                  // keep in step with sw.js
 const KEY='morning-habits', NUDGE_DAYS=14, USUAL=HABITS.map(h=>h.id);
 const inOrder=k=>(db.orders[k]||USUAL).map(id=>HABITS.find(h=>h.id===id));   // a changed order belongs to one day only
 const arrange=()=>{const o=inOrder(today());HABITS.sort((a,b)=>o.indexOf(a)-o.indexOf(b));};   // HABITS itself is always in today's order
@@ -438,7 +438,7 @@ function settle(){                                 // returns true if something 
     if(onTime||s.date===today()) moveOn(s.endAt); else db.session=null;
     changed=true;ring||=onTime&&!heard;
   }
-  if(changed){if(track&&!db.session) track.last=Date.now();save();stayAwake();if(ring) chime();}
+  if(changed){if(track&&!trackWanted()) track.last=Date.now();save();stayAwake();if(ring) chime();}
   return changed;
 }
 /* The reward: the vote lands only when the user ticks it off. */
@@ -524,13 +524,15 @@ async function chime(){
    So each run of timers plays one long, near-silent track with the sound placed at each finish. */
 const RATE=16000,WAV=44;
 let track=null,ring=null;                          // ring: the sound as raw samples for the track
-const trackWanted=()=>!!db.session&&db.locked;
+const MIC='checklist';                             // dictated in another app, and an iPhone may refuse it the microphone while the track plays
+const trackWanted=()=>!!db.session&&db.locked&&db.session.id!==MIC;
 const trackOn=()=>!!track&&trackWanted()&&!track.el.paused&&!!track.plan&&Math.abs(track.el.currentTime-trackTime())<4;
 const trackTime=()=>(Date.now()-track.from)/1000;
-/* every finish from now on, following the same rules as moveOn */
+/* every finish from now on, following the same rules as moveOn, up to the habit that needs the microphone:
+   the track ends there by itself, even if the page is frozen */
 function finishes(){
   const s=db.session,out=[{id:s.id,at:s.endAt}];
-  for(let n=nextAfter(s.id,s.date);n;n=nextAfter(n.id,s.date)){const at=out.at(-1).at;out.push({id:n.id,at:at+lengthOf(n)*6e4});}
+  for(let n=nextAfter(s.id,s.date);n&&n.id!==MIC;n=nextAfter(n.id,s.date)){const at=out.at(-1).at;out.push({id:n.id,at:at+lengthOf(n)*6e4});}
   return out;
 }
 async function loadChord(){                        // ready before it is needed
@@ -577,7 +579,7 @@ function keepTrack(){
   }
   const t=trackTime();
   if(el.readyState&&Math.abs(el.currentTime-t)>1.5) el.currentTime=t;
-  if(el.paused&&!el.ended&&Date.now()-track.tried>900){
+  if(el.paused&&!el.ended&&document.visibilityState==='visible'&&Date.now()-track.tried>900){   // never from behind another app: it may be recording
     track.tried=Date.now();try{if(as) as.type='playback';}catch(e){}   // heard on silent, and allowed to go on when locked
     el.play().then(keepTrack,()=>{});
   }

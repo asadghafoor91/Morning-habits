@@ -5,7 +5,7 @@ History is stored only on the phone; use **Total → Back up my history** to kee
 
 When a timer ends the next one starts, and the finished habit waits to be ticked off. The vote counts on the tick.
 
-While a timer runs, the app plays one near-silent track with the sound placed at each finish, because iPhones freeze a locked page but let audio go on. It pauses other audio; **Change order → Sound when locked** turns it off.
+While a timer runs, the app plays one near-silent track with the sound placed at each finish, because iPhones freeze a locked page but let audio go on. It pauses other audio, and can stop a dictation app from using the microphone, so it stays off during Checklist and never restarts from behind another app; **Change order → Sound when locked** turns it off.
 
 - `index.html` – the whole app
 - `images/` – full-size pictures, loaded when one is tapped
