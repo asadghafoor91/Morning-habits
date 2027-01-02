@@ -200,10 +200,15 @@ nav i{display:inline-block;width:8px;height:8px;border-radius:50%;background:var
 #plist h2{display:flex;justify-content:space-between;align-items:baseline;font-size:17px;font-weight:600;padding:22px 2px 10px}
 #plist h2 span{font-size:13px;font-weight:400;color:var(--soft)}
 .ptiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(98px,1fr));gap:10px}
-.ptile{display:flex;flex-direction:column;justify-content:center;gap:2px;height:62px;min-width:0;padding:0 4px 0 10px;border-radius:14px;background:#FFFEFA;box-shadow:inset 0 0 0 1px var(--line);text-align:left;transition:background .2s,transform .15s}
+.ptile{display:flex;flex-direction:column;justify-content:center;gap:1px;height:62px;overflow:hidden;min-width:0;padding:0 4px 0 10px;border-radius:14px;background:#FFFEFA;box-shadow:inset 0 0 0 1px var(--line);text-align:left;transition:background .2s,transform .15s}
 .ptile:active{transform:scale(.96)}
 .ptile b{font-size:min(14px,3.6vw);font-weight:600;line-height:1.2;letter-spacing:-.02em;overflow-wrap:break-word}
 .ptile small{font-size:11.5px;line-height:1.25;color:var(--soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ptile>*{flex:none}
+.ptile.client b{font-size:min(13px,3.35vw);line-height:1.18}
+.ptile.client small{font-size:10.5px;line-height:1.15;letter-spacing:-.01em}
+.ptile .role{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+.ptile .role.one{-webkit-line-clamp:1}
 .ptile.met{background:var(--met);box-shadow:inset 0 0 0 1.5px var(--met-edge)}
 .ptile.met small{color:#2C4A20}
 .ptile[aria-pressed=true] small{font-weight:600}
@@ -326,7 +331,7 @@ const HABITS=[
   {id:'reading',  name:'Reading',   min:30,short:10,who:'I am a reader',say:'How fun is it that I get to read!'},
   {id:'meditate', name:'Meditation',min:10,short:5,who:'I am a meditator who controls their attention',say:'Attention is all I have.'}
 ];
-const VERSION=36;                                  // keep in step with sw.js
+const VERSION=37;                                  // keep in step with sw.js
 const KEY='morning-habits', NUDGE_DAYS=14, USUAL=HABITS.map(h=>h.id);
 const inOrder=k=>(db.orders[k]||USUAL).map(id=>HABITS.find(h=>h.id===id));   // a changed order belongs to one day only
 const arrange=()=>{const o=inOrder(today());HABITS.sort((a,b)=>o.indexOf(a)-o.indexOf(b));};   // HABITS itself is always in today's order
@@ -896,23 +901,25 @@ function drawBar(){
   const note=el('input',{type:'text',maxlength:500,placeholder:'What was it about? Type, or tap the mic','aria-label':'Note about '+p.name,oninput:()=>setMet(k,p.id,true,note.value.trim()),onkeydown:e=>{if(e.key==='Enter'){note.blur();shut();}}});
   note.value=noteOf(k,p.id);
   const old=Object.keys(ppl.days).filter(d=>d<k&&met(d,p.id)&&noteOf(d,p.id)).sort().at(-1);
-  bar.replaceChildren(el('div',{},el('p',{},el('b',{},p.name),' \u00b7 '+(k===today()?'today':nice(k)),old&&el('small',{style:'display:block;color:var(--soft);font-size:13px'},'Last time: '+noteOf(old,p.id))),
+  bar.replaceChildren(el('div',{},el('p',{},el('b',{},p.name),' \u00b7 '+(k===today()?'today':nice(k)),p.title&&el('small',{style:'display:block;color:var(--soft);font-size:13px'},p.title),old&&el('small',{style:'display:block;color:var(--soft);font-size:13px'},'Last time: '+noteOf(old,p.id))),
     el('button',{onclick:()=>{setMet(k,p.id,false,'');shut();}},'Undo'),el('button',{onclick:()=>{note.blur();shut();}},'Done')),note);
 }
-/* Every button is the same size: a name on up to two lines, then one short line */
+/* Every button is the same size: a name on up to two lines, a client's title in smaller type, then one short line */
 function personTile(p,k,city){
   const on=met(k,p.id),[cls,word]=stateOf(p),last=lastMet(p.id),line=[city?p.city:last&&shortDate(last),last&&(last===today()?'today':daysBetween(last,today())+'d ago')].filter(Boolean);
-  return el('button',{class:'ptile'+(cls==='near'||on?' met':'')+(psel===p.id?' sel':''),'aria-pressed':String(on),'aria-label':p.name+', last connected: '+(last?dateOf(last)+', ':'')+word.toLowerCase(),onclick:()=>tapPerson(p)},
-    el('b',{},p.name.replace(/^(\S+ \S)\S+ (\(.{4,}\))$/,'$1. $2').replace(/-/g,'\u2011')),line.length>0&&el('small',{},line.join(' \u00b7 ')));
+  return el('button',{class:'ptile'+(p.title?' client':'')+(cls==='near'||on?' met':'')+(psel===p.id?' sel':''),'aria-pressed':String(on),'aria-label':p.name+', last connected: '+(last?dateOf(last)+', ':'')+word.toLowerCase(),onclick:()=>tapPerson(p)},
+    el('b',{},p.name.replace(/^(\S+ \S)\S+ (\(.{4,}\))$/,'$1. $2').replace(/-/g,'\u2011')),p.title&&el('small',{class:'role'},p.title),line.length>0&&el('small',{},line.join(' \u00b7 ')));
 }
 function drawList(){
   const box=$('#plist');if(!box) return;
   const k=peopleDay(),plain=t=>t.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase(),q=plain(pfind.trim()),mine=PTABS.find(t=>t[0]===ptab)[2];
   const groups=ppl.groups.filter(g=>q||mine.includes(g.id[0])),out=groups.flatMap(g=>{
-    const a=ppl.people.filter(p=>p.group===g.id&&(!q||plain(p.name+' '+p.city).includes(q)));
+    const a=ppl.people.filter(p=>p.group===g.id&&(!q||plain(p.name+' '+p.city+' '+(p.title||'')).includes(q)));
     return a.length?[el('h2',{},g.name,el('span',{},a.filter(p=>stateOf(p)[0]==='near').length+' of '+a.length)),el('div',{class:'ptiles'},...a.map(p=>personTile(p,k,!!q)))]:[];
   });
   box.replaceChildren(...(out.length?out:[el('p',{class:'pmsg'},q?'Nobody by that name.':'Nobody here yet.')]));
+  /* A title that doesn't fit drops its “Head of”, and if need be goes down to one line. The bar at the bottom shows it in full */
+  for(const t of box.querySelectorAll('.role')){const b=t.parentNode,full=()=>[...b.children].reduce((n,c)=>n+c.offsetHeight+1,-1)>58;if(full()) t.textContent=t.textContent.replace(/^Head of /,'');if(full()) t.classList.add('one');}
   $('#pmsg').textContent=pnote;
 }
 function lockForm(){
