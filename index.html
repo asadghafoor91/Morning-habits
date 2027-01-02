@@ -200,7 +200,7 @@ nav i{display:inline-block;width:8px;height:8px;border-radius:50%;background:var
 #plist h2{display:flex;justify-content:space-between;align-items:baseline;font-size:17px;font-weight:600;padding:22px 2px 10px}
 #plist h2 span{font-size:13px;font-weight:400;color:var(--soft)}
 .ptiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(98px,1fr));gap:10px}
-.ptile{display:flex;flex-direction:column;justify-content:center;gap:2px;min-height:48px;min-width:0;padding:6px 4px 6px 10px;border-radius:14px;background:#FFFEFA;box-shadow:inset 0 0 0 1px var(--line);text-align:left;transition:background .2s,transform .15s}
+.ptile{display:flex;flex-direction:column;justify-content:center;gap:2px;height:62px;min-width:0;padding:0 4px 0 10px;border-radius:14px;background:#FFFEFA;box-shadow:inset 0 0 0 1px var(--line);text-align:left;transition:background .2s,transform .15s}
 .ptile:active{transform:scale(.96)}
 .ptile b{font-size:min(14px,3.6vw);font-weight:600;line-height:1.2;letter-spacing:-.02em;overflow-wrap:break-word}
 .ptile small{font-size:11.5px;line-height:1.25;color:var(--soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -326,7 +326,7 @@ const HABITS=[
   {id:'reading',  name:'Reading',   min:30,short:10,who:'I am a reader',say:'How fun is it that I get to read!'},
   {id:'meditate', name:'Meditation',min:10,short:5,who:'I am a meditator who controls their attention',say:'Attention is all I have.'}
 ];
-const VERSION=35;                                  // keep in step with sw.js
+const VERSION=36;                                  // keep in step with sw.js
 const KEY='morning-habits', NUDGE_DAYS=14, USUAL=HABITS.map(h=>h.id);
 const inOrder=k=>(db.orders[k]||USUAL).map(id=>HABITS.find(h=>h.id===id));   // a changed order belongs to one day only
 const arrange=()=>{const o=inOrder(today());HABITS.sort((a,b)=>o.indexOf(a)-o.indexOf(b));};   // HABITS itself is always in today's order
@@ -870,7 +870,7 @@ function setMet(k,id,on,note){
 }
 const peopleDay=()=>pday&&pday<today()?pday:today();
 /* Five tabs of name buttons: id, label, and the first letters of the groups in it. Green: connected recently. White: not yet, or not for a while. */
-const PTABS=[['friends','Friends','1A23'],['firm','MCK','M'],['out','Connections','C'],['clients','Clients','K'],['mentees','Mentees','T']];
+const PTABS=[['friends','Friends','1A23'],['firm','McK','M'],['out','Connections','C'],['clients','Clients','K'],['mentees','Mentees','T']];
 function viewPeople(){
   if(!ppl.pass) return [el('h1',{},'Unlock my people'),lockForm()];
   const k=peopleDay(),now=today();
@@ -899,10 +899,11 @@ function drawBar(){
   bar.replaceChildren(el('div',{},el('p',{},el('b',{},p.name),' \u00b7 '+(k===today()?'today':nice(k)),old&&el('small',{style:'display:block;color:var(--soft);font-size:13px'},'Last time: '+noteOf(old,p.id))),
     el('button',{onclick:()=>{setMet(k,p.id,false,'');shut();}},'Undo'),el('button',{onclick:()=>{note.blur();shut();}},'Done')),note);
 }
+/* Every button is the same size: a name on up to two lines, then one short line */
 function personTile(p,k,city){
-  const on=met(k,p.id),[cls,word]=stateOf(p),last=lastMet(p.id);
+  const on=met(k,p.id),[cls,word]=stateOf(p),last=lastMet(p.id),line=[city?p.city:last&&shortDate(last),last&&(last===today()?'today':daysBetween(last,today())+'d ago')].filter(Boolean);
   return el('button',{class:'ptile'+(cls==='near'||on?' met':'')+(psel===p.id?' sel':''),'aria-pressed':String(on),'aria-label':p.name+', last connected: '+(last?dateOf(last)+', ':'')+word.toLowerCase(),onclick:()=>tapPerson(p)},
-    el('b',{},p.name.replace(/-/g,'\u2011')),city&&p.city&&el('small',{},p.city),last&&el('small',{},shortDate(last)+' \u00b7 '+(last===today()?'today':daysBetween(last,today())+'d ago')));
+    el('b',{},p.name.replace(/^(\S+ \S)\S+ (\(.{4,}\))$/,'$1. $2').replace(/-/g,'\u2011')),line.length>0&&el('small',{},line.join(' \u00b7 ')));
 }
 function drawList(){
   const box=$('#plist');if(!box) return;
