@@ -23,3 +23,7 @@ To put it online: repository **Settings → Pages → Deploy from a branch → m
 The five habits run Sunday to Thursday. Friday and Saturday have their own screen without timers: three habits to tick off, focused AI minutes, and pages or minutes read. They add to the totals but never make or break a streak. The strip of dates at the top, or a sideways swipe, shows other days, up to 12 weeks ahead.
 
 The timer sound is one piano chord, mixed from the [Salamander Grand Piano](https://archive.org/details/SalamanderGrandPianoV3) recordings by Alexander Holm, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/).
+
+## People
+
+The People tab holds no names in this code, because the code is public. The names, who I connected with on which day, and the notes come from the private Checklist server and open with its passcode. A copy stays on the phone so it works offline. It is not part of **Back up my history**.

@@ -118,9 +118,10 @@ header span{color:var(--soft);white-space:nowrap}
 .allset strong{display:block;font-size:19px;font-weight:600}
 .allset span{color:var(--soft)}
 
-nav{position:relative;display:flex;width:min(250px,100%);border-radius:28px;padding:4px}
-nav::before{content:"";position:absolute;top:4px;bottom:4px;left:4px;width:calc(50% - 4px);border-radius:24px;background:rgba(245,178,26,.5);transition:transform .32s cubic-bezier(.3,1.2,.4,1)}
-nav.stats::before{transform:translateX(100%)}
+nav{position:relative;display:flex;width:min(330px,100%);border-radius:28px;padding:4px}
+nav::before{content:"";position:absolute;top:4px;bottom:4px;left:4px;width:calc((100% - 8px)/3);border-radius:24px;background:rgba(245,178,26,.5);transition:transform .32s cubic-bezier(.3,1.2,.4,1)}
+nav.people::before{transform:translateX(100%)}
+nav.stats::before{transform:translateX(200%)}
 nav button{position:relative;flex:1;min-height:46px;border-radius:24px;font-size:15px;font-weight:600;color:var(--soft)}
 nav button[aria-current=page]{color:var(--ink)}
 .typing nav{display:none}
@@ -179,6 +180,51 @@ nav i{display:inline-block;width:8px;height:8px;border-radius:50%;background:var
 .amount:focus-within{outline:2.5px solid var(--link);outline-offset:1px}
 .ask>div{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .habit>.ask{grid-column:2;padding-bottom:16px;margin-top:-8px}
+
+/* friends */
+.friends{margin-top:16px;padding:16px;border-radius:24px;background:var(--panel)}
+.friends h2{font-size:19px;font-weight:600;line-height:1.25;letter-spacing:-.01em}
+.friends p{margin-top:2px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.chip{min-height:44px;padding:0 16px;border-radius:22px;font-size:15px;font-weight:600;box-shadow:inset 0 0 0 1.5px var(--line)}
+.chip[aria-pressed=true]{background:var(--gold);box-shadow:inset 0 0 0 1.5px var(--edge)}
+.friends .plain{display:block;width:100%;margin-top:12px;min-height:48px;font-size:15px}
+.days3{display:flex;gap:8px;margin:12px 0 4px}
+.days3>*{position:relative;flex:1;min-height:44px;border-radius:22px;display:grid;place-items:center;font-size:15px;font-weight:600;color:var(--soft);box-shadow:inset 0 0 0 1.5px var(--line);white-space:nowrap}
+.days3 [aria-pressed=true],.days3 .on{background:var(--panel);color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--edge)}
+.days3 input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.find{position:sticky;top:-16px;z-index:1;background:var(--bg);margin:0 -16px;padding:8px 16px 10px;border-bottom:1px solid var(--line)}
+.find input{display:block;width:100%;height:46px;border:0;border-radius:23px;background:var(--panel);padding:0 18px;font-size:17px;box-shadow:inset 0 0 0 1.5px var(--line)}
+.find input::placeholder,.noteline input::placeholder{color:var(--soft)}
+.sortby{display:flex;gap:4px;margin-top:8px}
+.sortby button{flex:1;min-height:40px;border-radius:20px;font-size:15px;font-weight:600;color:var(--soft)}
+.sortby button[aria-pressed=true]{background:rgba(245,178,26,.5);color:var(--ink)}
+#plist h3{display:flex;justify-content:space-between;align-items:baseline;font-size:15px;font-weight:600;padding:16px 4px 8px}
+#plist h3 span{font-size:13px;font-weight:400;color:var(--soft)}
+#plist ul{list-style:none;padding:0;background:var(--panel);border-radius:24px;overflow:hidden}
+#plist li+li{border-top:1px solid var(--line)}
+#plist li.on{background:var(--wash)}
+.person{display:flex;align-items:center;gap:12px;width:100%;min-height:60px;padding:6px 16px;text-align:left}
+.person .ring{flex:none;width:32px;height:32px}
+.person .ring svg{width:20px;height:20px}
+.person>span:nth-child(2){flex:1;min-width:0}
+.person b{display:block;font-size:17px;font-weight:600;line-height:1.25}
+.person small{display:block;font-size:13px;line-height:1.3;color:var(--soft);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.person em{flex:none;display:flex;align-items:center;gap:6px;font-style:normal;font-size:13px;color:var(--soft)}
+.person em::before{content:"";width:9px;height:9px;border-radius:50%;box-shadow:inset 0 0 0 1.5px var(--soft)}
+.person em.near::before{background:#3E8E41;box-shadow:none}
+.person em.far::before{background:#D9730D;box-shadow:none}
+.on .person .ring{background:var(--gold)}
+.on .person .ring svg{opacity:1}
+.noteline{display:block;padding:0 16px 12px 60px}
+.noteline input{width:100%;height:44px;border:0;border-radius:16px;background:var(--panel);padding:0 14px;font-size:16px}
+.pmsg{font-size:13px;color:var(--soft);text-align:center;margin-top:12px}
+.pmsg:empty{display:none}
+.lockform{padding:16px 0;display:grid;gap:12px}
+.lockform input{width:100%;height:54px;border-radius:18px;border:1.5px solid rgba(110,78,36,.6);background:#fff;padding:0 16px;font-size:17px}
+.lockform label{font-weight:600;display:grid;gap:6px}
+.lockform .bad{color:var(--red);font-weight:600}
+.lockform .bad:empty{display:none}
 
 /* order and alerts */
 .prefs{display:block;width:100%;margin-top:16px}
@@ -250,6 +296,7 @@ details[open] summary::after{content:"Hide"}
   <section id="dock" aria-label="Timer"><div id="top" hidden></div><div id="run"></div></section>
   <nav>
     <button id="tabToday">Today</button>
+    <button id="tabPeople">People</button>
     <button id="tabStats">Total</button>
   </nav>
   </div>
@@ -282,7 +329,7 @@ const HABITS=[
   {id:'reading',  name:'Reading',   min:30,short:10,who:'I am a reader',say:'How fun is it that I get to read!'},
   {id:'meditate', name:'Meditation',min:10,short:5,who:'I am a meditator who controls their attention',say:'Attention is all I have.'}
 ];
-const VERSION=29;                                  // keep in step with sw.js
+const VERSION=30;                                  // keep in step with sw.js
 const KEY='morning-habits', NUDGE_DAYS=14, USUAL=HABITS.map(h=>h.id);
 const inOrder=k=>(db.orders[k]||USUAL).map(id=>HABITS.find(h=>h.id===id));   // a changed order belongs to one day only
 const arrange=()=>{const o=inOrder(today());HABITS.sort((a,b)=>o.indexOf(a)-o.indexOf(b));};   // HABITS itself is always in today's order
@@ -603,18 +650,19 @@ const sinceBreak=id=>{const from=lastBreak(k=>isDone(k,id)).broke||'';return Obj
 function render(){
   const m=$('#main'),y=m.scrollTop,same=m.dataset.tab===ui.tab,was=$('#strip'),x=was?.scrollLeft,on=ui.day||today();
   m.dataset.tab=ui.tab;
-  m.replaceChildren(...(ui.tab==='today'?viewToday():viewStats()));
+  m.replaceChildren(...(ui.tab==='today'?viewToday():ui.tab==='people'?viewPeople():viewStats()));
   const strip=$('#strip');                         // stay where the finger left it, unless the chosen day is out of sight
   if(strip){
     const day=strip.querySelector('[aria-current]'),at=day.offsetLeft-strip.firstChild.offsetLeft,most=strip.clientWidth-day.offsetWidth;
     strip.scrollLeft=was&&(was.dataset.on===on||(at>=x-1&&at<=x+most+1))?x:at-most/2;strip.dataset.on=on;
   }
+  if(ui.tab==='people') drawList();
   m.scrollTop=same?y:0;
-  const stats=ui.tab==='stats';
-  $('#dock').hidden=(stats||!!ui.day)&&!db.session&&!db.todo.length&&!ui.just;
+  const stats=ui.tab==='stats',people=ui.tab==='people';
+  $('#dock').hidden=(stats||people||!!ui.day)&&!db.session&&!db.todo.length&&!ui.just;
   drawDock();fitQuotes();
-  for(const [id,on] of [['#tabToday',!stats],['#tabStats',stats]]) on?$(id).setAttribute('aria-current','page'):$(id).removeAttribute('aria-current');
-  $('nav').className=stats?'stats':'';
+  for(const [id,on] of [['#tabToday',!stats&&!people],['#tabPeople',people],['#tabStats',stats]]) on?$(id).setAttribute('aria-current','page'):$(id).removeAttribute('aria-current');
+  $('nav').className=stats?'stats':people?'people':'';
   $('#tabStats').replaceChildren('Total',...(backupDue()?[el('i',{role:'img','aria-label':'Backup due'})]:[]));
 }
 /* Other days: tap one in the strip, or swipe the page sideways. Earlier ones can be corrected, but nothing there starts a timer. */
@@ -697,6 +745,7 @@ function viewToday(){
       return el('li',{class:'habit'+(done?' done':'')+(red?' red':'')+(db.session?.id===h.id?' active':'')+(waiting(k,h.id)?' wait':''),'data-id':h.id},check,
         done&&h.id==='reading'?el('button',{class:'body',onclick:()=>{ui.pages=k;render();$('#pages')?.focus();}},...inside):el('div',{class:'body'},...inside));
     }))]),
+    rest&&friendsCard(k),
     !rest&&el('button',{class:'plain prefs',onclick:openPrefs},'Change order')
   ].filter(Boolean);
 }
@@ -800,6 +849,138 @@ function drawDock(){
     el('button',{class:'big',id:'start',onclick:()=>start(h)},(open.length===5?'Start':'Continue')+' · '+total+' min'),
     el('button',{class:'switch',role:'switch','aria-checked':String(short),onclick:()=>{db.short=short?null:today();save();render();}},
       el('span',{class:'knob'},el('i')),el('span',{},'Short',el('small',{},open.reduce((n,x)=>n+x.short,0)+' min')))));
+}
+
+/* ---------- people ----------
+   This app's code is public, so no name is written in it. The names, the log and the notes come from my private Checklist server and open
+   with its passcode. This phone then keeps its own copy, so the list opens offline and taps are never lost: they are combined with the
+   server's log at the next chance, person by person and day by day, newest change first. */
+const PKEY='morning-people',HOME='https://checklist.asad-walker1.workers.dev/api/people';
+let ppl={pass:'',groups:[],people:[],days:{}},pnote='',plock='',psort='all',pday=null,pfind='';
+try{const x=JSON.parse(localStorage.getItem(PKEY));if(isObj(x)&&typeof x.pass==='string'&&isObj(x.days)&&Array.isArray(x.people)&&Array.isArray(x.groups)) ppl=x;}catch(e){}
+const keepPeople=()=>{try{localStorage.setItem(PKEY,JSON.stringify(ppl));}catch(e){pnote='Your phone would not save that. Free up some space.';}};
+const met=(k,id)=>!!ppl.days[k]?.[id]?.on;
+function lastMet(id,but=''){let last='';for(const k of Object.keys(ppl.days)) if(k>last&&k!==but&&k<=today()&&met(k,id)) last=k;return last;}
+const agoOf=k=>{const n=daysBetween(k,today());return n<1?'Today':n===1?'Yesterday':n.toLocaleString('en')+' days ago';};
+const isNear=(p,k)=>!!k&&daysBetween(k,today())<=(ppl.groups.find(g=>g.id===p.group)?.days||90);
+const stateOf=p=>{const k=lastMet(p.id);return [!k?'':isNear(p,k)?'near':'far',!k?'Not yet':agoOf(k)];};
+const noteOf=(k,id)=>ppl.days[k]?.[id]?.note||'';
+function lastNote(id){const k=Object.keys(ppl.days).filter(k=>met(k,id)&&noteOf(k,id)).sort().at(-1);return k?noteOf(k,id):'';}
+function setMet(k,id,on,note){
+  (ppl.days[k]??={})[id]={on,at:Date.now(),...(note&&{note:note.slice(0,500)})};keepPeople();
+  clearTimeout(ptimer);ptimer=setTimeout(syncPeople,1500);
+}
+const toggleMet=(k,id)=>setMet(k,id,!met(k,id),noteOf(k,id));
+/* Five people for the weekend: three closest, one to grow closer to, one good friend. The quiet ones only, and a new five each week. */
+function weekendPicks(){
+  const sun=sundayOf(today()),week=Math.round(daysBetween('2027-01-03',sun)/7);
+  const some=(g,n)=>{const a=ppl.people.filter(p=>p.group===g&&(stateOf(p)[0]!=='near'||lastMet(p.id)>=sun)),at=a.length?((week*n)%a.length+a.length)%a.length:0;return [...a.slice(at),...a.slice(0,at)].slice(0,n);};
+  return [...some('1',3),...some('A',1),...some('2',1)];
+}
+function friendsCard(k){
+  const picks=ppl.pass?weekendPicks():[];
+  return el('section',{class:'friends','aria-label':'Friends'},el('h2',{},'Friends'),
+    el('p',{},'Who would you love to talk to this weekend?'),
+    picks.length>0&&el('div',{class:'chips'},...picks.map(p=>el('button',{class:'chip','aria-pressed':String(met(k,p.id)),'aria-label':p.name+', connected today',onclick:()=>{toggleMet(k,p.id);render();}},p.name))),
+    el('button',{class:'plain',onclick:()=>$('#tabPeople').click()},ppl.pass?'See everyone':'Unlock my people'));
+}
+const peopleDay=()=>pday&&pday<today()?pday:today();
+function viewPeople(){
+  if(!ppl.pass) return [el('h1',{},'Unlock my people'),lockForm()];
+  const k=peopleDay(),now=today(),yes=addDays(now,-1),other=k!==now&&k!==yes,go=d=>{pday=d===now?null:d;render();};
+  const pick=el('input',{type:'date',max:now,'aria-label':'Choose another day',onchange:e=>{if(e.target.value&&e.target.value<=now) go(e.target.value);}});pick.value=k;
+  const find=el('input',{id:'pfind',type:'search',placeholder:'Find a name or city',autocomplete:'off',autocapitalize:'off',spellcheck:'false','aria-label':'Find a name or city',
+    oninput:e=>{pfind=e.target.value;drawList();},onkeydown:e=>{if(e.key==='Enter') e.target.blur();}});find.value=pfind;
+  return [el('h1',{},'Who did you connect with?'),
+    el('div',{class:'days3'},el('button',{'aria-pressed':String(k===now),onclick:()=>go(now)},'Today'),el('button',{'aria-pressed':String(k===yes),onclick:()=>go(yes)},'Yesterday'),
+      el('label',{class:other?'on':''},other?toDate(k).toLocaleDateString('en-GB',{day:'numeric',month:'short'}):'Other day',pick)),
+    el('div',{class:'find'},find,el('div',{class:'sortby'},...[['all','Everyone'],['quiet','Gone quiet'],['recent','Recent']].map(([id,word])=>
+      el('button',{'aria-pressed':String(psort===id),onclick:()=>{psort=id;render();$('#main').scrollTop=0;}},word)))),
+    el('div',{id:'plist'}),el('p',{class:'pmsg',id:'pmsg',role:'status'})];
+}
+function personRow(p,k){
+  const on=met(k,p.id),[cls,word]=stateOf(p),note=lastNote(p.id);
+  return el('li',{class:on?'on':''},
+    el('button',{class:'person','aria-pressed':String(on),'aria-label':p.name+', last connected: '+word.toLowerCase(),onclick:()=>{toggleMet(k,p.id);drawList();}},
+      ringed(''),el('span',{},el('b',{},p.name),(note&&!on||p.city)&&el('small',{},!on&&note?note:p.city)),el('em',{class:cls},word)),
+    on&&el('label',{class:'noteline'},(()=>{const i=el('input',{type:'text',maxlength:500,placeholder:'Add a note: type, or tap the mic','aria-label':'Note about '+p.name,
+      oninput:()=>setMet(k,p.id,true,i.value.trim()),onkeydown:e=>{if(e.key==='Enter') i.blur();}});i.value=noteOf(k,p.id);return i;})()));
+}
+function drawList(){
+  const box=$('#plist');if(!box) return;
+  const k=peopleDay(),plain=t=>t.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase(),q=plain(pfind.trim());
+  const all=ppl.people.filter(p=>!q||plain(p.name+' '+p.city).includes(q)),rank=p=>ppl.groups.findIndex(g=>g.id===p.group);
+  const block=(name,a,side)=>a.length?[el('h3',{},name,el('span',{},side)),el('ul',{},...a.map(p=>personRow(p,k)))]:[];
+  let out;
+  if(psort==='all') out=ppl.groups.flatMap(g=>{const a=all.filter(p=>p.group===g.id);return block(g.name,a,a.filter(p=>stateOf(p)[0]==='near').length+' of '+a.length+' in touch');});
+  else if(psort==='quiet'){                        // someone ticked just now stays in place until the page is opened again
+    const a=all.map(p=>({p,l:lastMet(p.id,k)})).filter(x=>!isNear(x.p,x.l)),far=a.filter(x=>x.l).sort((x,y)=>x.l<y.l?-1:x.l>y.l?1:rank(x.p)-rank(y.p)).map(x=>x.p),none=a.filter(x=>!x.l).map(x=>x.p);
+    out=[...block('It has been a while',far,String(far.length)),...block('Not yet',none,String(none.length))];
+  }else{
+    const a=all.map(p=>({p,l:lastMet(p.id)})).filter(x=>x.l).sort((x,y)=>x.l>y.l?-1:x.l<y.l?1:rank(x.p)-rank(y.p)).map(x=>x.p);
+    out=block('Most recent first',a,String(a.length));
+  }
+  box.replaceChildren(...(out.length?out:[el('p',{class:'pmsg'},q?'Nobody by that name.':psort==='recent'?'Nobody yet. Tap a name under Everyone.':'You are in touch with everyone.')]));
+  $('#pmsg').textContent=pnote;
+}
+function lockForm(){
+  const i=el('input',{id:'pkey',type:'password',autocomplete:'current-password',autocapitalize:'off',spellcheck:'false'}),bad=el('p',{class:'bad',role:'alert'},plock);
+  const go=el('button',{class:'big',type:'submit'},'Unlock');
+  return el('form',{class:'lockform',onsubmit:async e=>{
+    e.preventDefault();const t=i.value.trim();if(!t) return i.focus();
+    go.disabled=true;go.textContent='Unlocking';bad.textContent='';
+    try{
+      ppl.pass=(await home('POST','/unlock',t)).pass;i.blur();plock='';await syncPeople();
+      if(!ppl.people.length){ppl.pass='';throw new Error('no list');}
+      keepPeople();render();
+    }catch(x){
+      bad.textContent=x.status===401?'That passcode is not right.':x.status===429?'Too many tries. Wait 15 minutes, then try again.':'Could not reach your private list. Check your connection and try again.';
+      go.disabled=false;go.textContent='Unlock';
+    }
+  }},el('p',{},'Use the passcode from your Checklist app. You do this once on this phone.'),el('label',{},'Passcode',i),bad,go);
+}
+async function home(method,path='',body){
+  const r=await fetch(HOME+path,{method,body,cache:'no-store',headers:ppl.pass&&path!=='/unlock'?{Authorization:'Bearer '+ppl.pass}:{}});
+  if(!r.ok) throw Object.assign(new Error('people '+r.status),{status:r.status});
+  return r.json();
+}
+/* Adds what the server knows to what this phone knows. Returns true if the phone knows something the server does not. */
+function joinDays(theirs){
+  let more=false;
+  for(const k of new Set([...Object.keys(theirs),...Object.keys(ppl.days)])){
+    const a=ppl.days[k]||{},b=isObj(theirs[k])?theirs[k]:{},out={};
+    for(const id of new Set([...Object.keys(a),...Object.keys(b)])){
+      const x=a[id],y=isObj(b[id])?b[id]:null;
+      if(x&&(!y||(+x.at||0)>(+y.at||0))){out[id]=x;more=true;}
+      else if(y) out[id]={on:!!y.on,at:+y.at||0,...(typeof y.note==='string'&&y.note&&{note:y.note.slice(0,500)})};
+    }
+    ppl.days[k]=out;
+  }
+  return more;
+}
+let ptimer=0,pbusy=false,pagain=false,plast=0;
+async function syncPeople(){
+  if(!ppl.pass) return;
+  if(pbusy){pagain=true;return;}
+  pbusy=true;plast=Date.now();
+  try{
+    for(let n=0;;n++){
+      const x=await home('GET');
+      if(!Array.isArray(x.people)||!Array.isArray(x.groups)||!isObj(x.days)) throw new Error('people');
+      ppl.groups=x.groups;ppl.people=x.people;
+      if(!joinDays(x.days)) break;
+      try{await home('PUT','?v='+x.v,JSON.stringify(ppl.days));break;}
+      catch(e){if(n>3||e.status!==409) throw e;}    // another device saved first: read again
+    }
+    pnote='';
+  }catch(e){
+    if(e.status===401){ppl.pass='';plock='Please enter your passcode again.';}
+    else pnote='Saved on this phone. It will sync when you are online.';
+  }
+  pbusy=false;keepPeople();
+  const a=document.activeElement;
+  if(a?.tagName!=='INPUT') render();else if(ui.tab==='people'&&!a.closest('#plist,.lockform')) drawList();
+  if(pagain){pagain=false;syncPeople();}
 }
 
 /* ---------- order and alerts ---------- */
@@ -986,6 +1167,7 @@ $('#viewer').onclose=()=>{pic=null;$('#frame').replaceChildren();};
 $('#closePrefs').onclick=()=>$('#prefs').close();
 $('#prefs').onclick=e=>{if(e.target===$('#prefs')) $('#prefs').close();};
 $('#usual').onclick=()=>setOrder([...USUAL]);
+for(const e of ['visibilitychange','pageshow','online']) addEventListener(e,()=>{if(document.visibilityState==='visible'&&Date.now()-plast>3e4) syncPeople();},true);
 
 let shown=today();
 function beat(){
@@ -1000,18 +1182,19 @@ $('#tabToday').onclick=()=>{ui.tab='today';ui.day=null;render();};
   m.addEventListener('touchstart',e=>{const t=e.touches[0];x0=ui.tab!=='today'||e.touches.length>1||e.target.closest('input,.days')?null:t.clientX;y0=t.clientY;},{passive:true});
   m.addEventListener('touchend',e=>{if(x0===null) return;const t=e.changedTouches[0],dx=t.clientX-x0,dy=t.clientY-y0;x0=null;
     if(Math.abs(dx)>60&&Math.abs(dx)>2*Math.abs(dy)) goDay(dx>0?-1:1);},{passive:true});}
+$('#tabPeople').onclick=()=>{ui.tab='people';ui.pages=null;pday=null;pfind='';render();syncPeople();};
 $('#tabStats').onclick=()=>{ui.tab='stats';ui.pages=null;render();};
 document.addEventListener('click',wakeAudio,true);
 for(const e of ['visibilitychange','pageshow','focus']) addEventListener(e,()=>{if(document.visibilityState==='visible') beat();stayAwake();clearAlerts();},true);
 addEventListener('storage',e=>{if(e.key===KEY){db=load()||db;arrange();render();}});
 if(window.visualViewport) visualViewport.addEventListener('resize',()=>{   // keep the page count above the keyboard
   const kb=visualViewport.scale<1.05&&innerHeight-visualViewport.height>120;   // ignore pinch-zoom
-  $('#app').style.height=kb?visualViewport.height+'px':'';$('#app').classList.toggle('typing',kb);if(kb){scrollTo(0,0);const a=document.activeElement;if(a?.closest('.amount')) a.scrollIntoView({block:'center'});}
+  $('#app').style.height=kb?visualViewport.height+'px':'';$('#app').classList.toggle('typing',kb);if(kb){scrollTo(0,0);const a=document.activeElement;if(a?.closest('.amount,.noteline')) a.scrollIntoView({block:'center'});}
 });
 document.fonts?.ready.then(()=>{sayWidth=0;fitQuotes();});addEventListener('resize',fitQuotes);
 new ResizeObserver(()=>$('#app').style.setProperty('--foot',$('#foot').offsetHeight+'px')).observe($('#foot'));
 const found=load();db=found||fresh();arrange();
-loadChord();settle();render();stayAwake();setInterval(beat,250);rescue(!!found);
+loadChord();settle();render();syncPeople();stayAwake();setInterval(beat,250);rescue(!!found);
 navigator.storage?.persist?.().catch(()=>{});
 /* Updates: look for a new version on every open, then switch to it once nothing is in progress. */
 if('serviceWorker' in navigator){
