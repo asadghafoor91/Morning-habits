@@ -208,6 +208,7 @@ nav i{display:inline-block;width:8px;height:8px;border-radius:50%;background:var
 .ptile:active{transform:scale(.96)}
 .ptile b{font-size:min(15px,3.8vw);font-weight:600;line-height:1.2;letter-spacing:-.02em;overflow-wrap:break-word}
 .ptile small{font-size:12px;line-height:1.25;color:var(--soft)}
+.ptile small span{display:block}
 .ptile.met{background:var(--met);box-shadow:inset 0 0 0 1.5px var(--met-edge)}
 .ptile.met small{color:#2C4A20}
 .ptile[aria-pressed=true] small{font-weight:600}
@@ -330,7 +331,7 @@ const HABITS=[
   {id:'reading',  name:'Reading',   min:30,short:10,who:'I am a reader',say:'How fun is it that I get to read!'},
   {id:'meditate', name:'Meditation',min:10,short:5,who:'I am a meditator who controls their attention',say:'Attention is all I have.'}
 ];
-const VERSION=31;                                  // keep in step with sw.js
+const VERSION=32;                                  // keep in step with sw.js
 const KEY='morning-habits', NUDGE_DAYS=14, USUAL=HABITS.map(h=>h.id);
 const inOrder=k=>(db.orders[k]||USUAL).map(id=>HABITS.find(h=>h.id===id));   // a changed order belongs to one day only
 const arrange=()=>{const o=inOrder(today());HABITS.sort((a,b)=>o.indexOf(a)-o.indexOf(b));};   // HABITS itself is always in today's order
@@ -864,8 +865,9 @@ const keepPeople=()=>{try{localStorage.setItem(PKEY,JSON.stringify(ppl));}catch(
 const met=(k,id)=>!!ppl.days[k]?.[id]?.on;
 function lastMet(id){let last='';for(const k of Object.keys(ppl.days)) if(k>last&&k<=today()&&met(k,id)) last=k;return last;}
 const agoOf=k=>{const n=daysBetween(k,today());return n<1?'Today':n===1?'Yesterday':n.toLocaleString('en')+' days ago';};
-const isNear=(p,k)=>!!k&&daysBetween(k,today())<=(ppl.groups.find(g=>g.id===p.group)?.days||90);
+const isNear=(p,k)=>!!k&&daysBetween(k,today())<(ppl.groups.find(g=>g.id===p.group)?.days||14);   // a week after a contact, a seven-day group is white again
 const stateOf=p=>{const k=lastMet(p.id);return [!k?'':isNear(p,k)?'near':'far',!k?'Not yet':agoOf(k)];};
+const dateOf=k=>toDate(k).toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short',...(daysBetween(k,today())>300&&{year:'2-digit',weekday:undefined})});
 const noteOf=(k,id)=>ppl.days[k]?.[id]?.note||'';
 function setMet(k,id,on,note){
   (ppl.days[k]??={})[id]={on,at:Date.now(),...(note&&{note:note.slice(0,500)})};keepPeople();
@@ -917,9 +919,9 @@ function drawBar(){
     el('button',{onclick:()=>{setMet(k,p.id,false,'');shut();}},'Undo'),el('button',{onclick:()=>{note.blur();shut();}},'Done')),note);
 }
 function personTile(p,k,city){
-  const on=met(k,p.id),[cls,word]=stateOf(p);
-  return el('button',{class:'ptile'+(cls==='near'||on?' met':'')+(psel===p.id?' sel':''),'aria-pressed':String(on),'aria-label':p.name+', last connected: '+word.toLowerCase(),onclick:()=>tapPerson(p)},
-    el('b',{},p.name),el('small',{},(city&&p.city?p.city+' \u00b7 ':'')+word));
+  const on=met(k,p.id),[cls,word]=stateOf(p),last=lastMet(p.id);
+  return el('button',{class:'ptile'+(cls==='near'||on?' met':'')+(psel===p.id?' sel':''),'aria-pressed':String(on),'aria-label':p.name+', last connected: '+(last?dateOf(last)+', ':'')+word.toLowerCase(),onclick:()=>tapPerson(p)},
+    el('b',{},p.name),el('small',{},city&&p.city&&el('span',{},p.city),last&&el('span',{},dateOf(last)),el('span',{},word)));
 }
 function drawList(){
   const box=$('#plist');if(!box) return;
