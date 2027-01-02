@@ -181,14 +181,7 @@ nav i{display:inline-block;width:8px;height:8px;border-radius:50%;background:var
 .ask>div{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .habit>.ask{grid-column:2;padding-bottom:16px;margin-top:-8px}
 
-/* friends */
-.friends{margin-top:16px;padding:16px;border-radius:24px;background:var(--panel)}
-.friends h2{font-size:19px;font-weight:600;line-height:1.25;letter-spacing:-.01em}
-.friends p{margin-top:2px}
-.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
-.chip{min-height:44px;padding:0 16px;border-radius:22px;font-size:15px;font-weight:600;box-shadow:inset 0 0 0 1.5px var(--line)}
-.chip[aria-pressed=true]{background:var(--met);box-shadow:inset 0 0 0 1.5px var(--met-edge)}
-.friends .plain{display:block;width:100%;margin-top:12px;min-height:48px;font-size:15px}
+/* people */
 .ptabs{position:sticky;top:-16px;z-index:1;background:var(--bg);margin:0 -16px;padding:8px 16px 10px}
 .ptabs>div{display:flex;gap:2px;padding:4px;border-radius:24px;background:rgba(154,101,0,.13)}
 .ptabs button{flex:1 1 auto;min-width:0;min-height:42px;border-radius:20px;padding:0 4px;font-size:min(15px,3.8vw);font-weight:600;color:var(--soft);white-space:nowrap}
@@ -331,7 +324,7 @@ const HABITS=[
   {id:'reading',  name:'Reading',   min:30,short:10,who:'I am a reader',say:'How fun is it that I get to read!'},
   {id:'meditate', name:'Meditation',min:10,short:5,who:'I am a meditator who controls their attention',say:'Attention is all I have.'}
 ];
-const VERSION=32;                                  // keep in step with sw.js
+const VERSION=33;                                  // keep in step with sw.js
 const KEY='morning-habits', NUDGE_DAYS=14, USUAL=HABITS.map(h=>h.id);
 const inOrder=k=>(db.orders[k]||USUAL).map(id=>HABITS.find(h=>h.id===id));   // a changed order belongs to one day only
 const arrange=()=>{const o=inOrder(today());HABITS.sort((a,b)=>o.indexOf(a)-o.indexOf(b));};   // HABITS itself is always in today's order
@@ -748,7 +741,6 @@ function viewToday(){
       return el('li',{class:'habit'+(done?' done':'')+(red?' red':'')+(db.session?.id===h.id?' active':'')+(waiting(k,h.id)?' wait':''),'data-id':h.id},check,
         done&&h.id==='reading'?el('button',{class:'body',onclick:()=>{ui.pages=k;render();$('#pages')?.focus();}},...inside):el('div',{class:'body'},...inside));
     }))]),
-    rest&&friendsCard(k),
     !rest&&el('button',{class:'plain prefs',onclick:openPrefs},'Change order')
   ].filter(Boolean);
 }
@@ -872,20 +864,6 @@ const noteOf=(k,id)=>ppl.days[k]?.[id]?.note||'';
 function setMet(k,id,on,note){
   (ppl.days[k]??={})[id]={on,at:Date.now(),...(note&&{note:note.slice(0,500)})};keepPeople();
   clearTimeout(ptimer);ptimer=setTimeout(syncPeople,1500);
-}
-const toggleMet=(k,id)=>setMet(k,id,!met(k,id),noteOf(k,id));
-/* Five people for the weekend: three closest, one to grow closer to, one good friend. The quiet ones only, and a new five each week. */
-function weekendPicks(){
-  const sun=sundayOf(today()),week=Math.round(daysBetween('2027-01-03',sun)/7);
-  const some=(g,n)=>{const a=ppl.people.filter(p=>p.group===g&&(stateOf(p)[0]!=='near'||lastMet(p.id)>=sun)),at=a.length?((week*n)%a.length+a.length)%a.length:0;return [...a.slice(at),...a.slice(0,at)].slice(0,n);};
-  return [...some('1',3),...some('A',1),...some('2',1)];
-}
-function friendsCard(k){
-  const picks=ppl.pass?weekendPicks():[];
-  return el('section',{class:'friends','aria-label':'Friends'},el('h2',{},'Friends'),
-    el('p',{},'Who would you love to talk to this weekend?'),
-    picks.length>0&&el('div',{class:'chips'},...picks.map(p=>el('button',{class:'chip','aria-pressed':String(met(k,p.id)),'aria-label':p.name+', connected today',onclick:()=>{toggleMet(k,p.id);render();}},p.name))),
-    el('button',{class:'plain',onclick:()=>$('#tabPeople').click()},ppl.pass?'See everyone':'Unlock my people'));
 }
 const peopleDay=()=>pday&&pday<today()?pday:today();
 /* Four tabs of name buttons. Green: connected recently. White: not yet, or not for a while. */
