@@ -182,10 +182,13 @@ nav i{display:inline-block;width:8px;height:8px;border-radius:50%;background:var
 .habit>.ask{grid-column:2;padding-bottom:16px;margin-top:-8px}
 
 /* people */
-.ptabs{position:sticky;top:-16px;z-index:1;background:var(--bg);margin:0 -16px;padding:8px 16px 10px}
-.ptabs>div{display:flex;gap:2px;padding:4px;border-radius:24px;background:rgba(154,101,0,.13)}
-.ptabs button{flex:1 1 auto;min-width:0;min-height:42px;border-radius:20px;padding:0 2px;font-size:min(14px,3.45vw);letter-spacing:-.01em;font-weight:600;color:var(--soft);white-space:nowrap}
-.ptabs [aria-pressed=true]{background:var(--panel);color:var(--ink);box-shadow:0 1px 4px rgba(110,66,8,.25)}
+.unseen{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.ptabs{position:sticky;top:-16px;z-index:1;background:var(--bg);margin:-8px -16px 0;padding:8px 16px 8px}
+.ptabs+.prow{margin-top:6px}
+.ptabs>div{display:flex;justify-content:space-between;border-bottom:1.5px solid var(--line)}
+.ptabs button{position:relative;min-height:46px;padding:0 2px;font-size:min(16px,4.1vw);letter-spacing:-.015em;font-weight:600;color:var(--soft);white-space:nowrap}
+.ptabs [aria-pressed=true]{color:var(--ink)}
+.ptabs [aria-pressed=true]::after{content:"";position:absolute;left:0;right:0;bottom:-2px;height:3.5px;border-radius:2px;background:var(--ink)}
 .prow{display:flex;gap:8px}
 .prow input[type=search]{flex:1;min-width:0;height:44px;border:0;border-radius:22px;background:var(--panel);padding:0 16px;font-size:16px;box-shadow:inset 0 0 0 1.5px var(--line)}
 .prow input::placeholder,#pbar input::placeholder{color:var(--soft)}
@@ -194,14 +197,13 @@ nav i{display:inline-block;width:8px;height:8px;border-radius:50%;background:var
 .pday.past{background:var(--wash);box-shadow:inset 0 0 0 1.5px var(--edge)}
 .pday input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
 .pday input::-webkit-calendar-picker-indicator{position:absolute;inset:0;width:100%;height:100%;cursor:pointer}
-#plist h2{display:flex;justify-content:space-between;align-items:baseline;font-size:17px;font-weight:600;padding:18px 2px 8px}
+#plist h2{display:flex;justify-content:space-between;align-items:baseline;font-size:17px;font-weight:600;padding:22px 2px 10px}
 #plist h2 span{font-size:13px;font-weight:400;color:var(--soft)}
-.ptiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px}
-.ptile{display:flex;flex-direction:column;justify-content:space-between;gap:6px;min-height:78px;min-width:0;padding:10px 7px 9px 10px;border-radius:18px;background:#FFFEFA;box-shadow:inset 0 0 0 1.5px var(--line);text-align:left;transition:background .2s,transform .15s}
+.ptiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(98px,1fr));gap:10px}
+.ptile{display:flex;flex-direction:column;justify-content:center;gap:2px;min-height:48px;min-width:0;padding:6px 4px 6px 10px;border-radius:14px;background:#FFFEFA;box-shadow:inset 0 0 0 1px var(--line);text-align:left;transition:background .2s,transform .15s}
 .ptile:active{transform:scale(.96)}
-.ptile b{font-size:min(15px,3.8vw);font-weight:600;line-height:1.2;letter-spacing:-.02em;overflow-wrap:break-word}
-.ptile small{font-size:12px;line-height:1.25;color:var(--soft)}
-.ptile small span{display:block}
+.ptile b{font-size:min(14px,3.6vw);font-weight:600;line-height:1.2;letter-spacing:-.02em;overflow-wrap:break-word}
+.ptile small{font-size:11.5px;line-height:1.25;color:var(--soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ptile.met{background:var(--met);box-shadow:inset 0 0 0 1.5px var(--met-edge)}
 .ptile.met small{color:#2C4A20}
 .ptile[aria-pressed=true] small{font-weight:600}
@@ -324,7 +326,7 @@ const HABITS=[
   {id:'reading',  name:'Reading',   min:30,short:10,who:'I am a reader',say:'How fun is it that I get to read!'},
   {id:'meditate', name:'Meditation',min:10,short:5,who:'I am a meditator who controls their attention',say:'Attention is all I have.'}
 ];
-const VERSION=34;                                  // keep in step with sw.js
+const VERSION=35;                                  // keep in step with sw.js
 const KEY='morning-habits', NUDGE_DAYS=14, USUAL=HABITS.map(h=>h.id);
 const inOrder=k=>(db.orders[k]||USUAL).map(id=>HABITS.find(h=>h.id===id));   // a changed order belongs to one day only
 const arrange=()=>{const o=inOrder(today());HABITS.sort((a,b)=>o.indexOf(a)-o.indexOf(b));};   // HABITS itself is always in today's order
@@ -860,21 +862,22 @@ const agoOf=k=>{const n=daysBetween(k,today());return n<1?'Today':n===1?'Yesterd
 const isNear=(p,k)=>!!k&&daysBetween(k,today())<(ppl.groups.find(g=>g.id===p.group)?.days||14);   // a week after a contact, a seven-day group is white again
 const stateOf=p=>{const k=lastMet(p.id);return [!k?'':isNear(p,k)?'near':'far',!k?'Not yet':agoOf(k)];};
 const dateOf=k=>toDate(k).toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short',...(daysBetween(k,today())>300&&{year:'2-digit',weekday:undefined})});
+const shortDate=k=>toDate(k).toLocaleDateString('en-GB',{day:'numeric',month:'short'});
 const noteOf=(k,id)=>ppl.days[k]?.[id]?.note||'';
 function setMet(k,id,on,note){
   (ppl.days[k]??={})[id]={on,at:Date.now(),...(note&&{note:note.slice(0,500)})};keepPeople();
   clearTimeout(ptimer);ptimer=setTimeout(syncPeople,1500);
 }
 const peopleDay=()=>pday&&pday<today()?pday:today();
-/* Five tabs of name buttons. Green: connected recently. White: not yet, or not for a while. */
-const PTABS=[['friends','Friends',g=>!['M','C','K'].includes(g)&&g[0]!=='T'],['firm','McKinsey',g=>g==='M'],['out','Connections',g=>g==='C'],['clients','Clients',g=>g==='K'],['mentees','Mentees',g=>g[0]==='T']];
+/* Five tabs of name buttons: id, label, and the first letters of the groups in it. Green: connected recently. White: not yet, or not for a while. */
+const PTABS=[['friends','Friends','1A23'],['firm','MCK','M'],['out','Connections','C'],['clients','Clients','K'],['mentees','Mentees','T']];
 function viewPeople(){
   if(!ppl.pass) return [el('h1',{},'Unlock my people'),lockForm()];
   const k=peopleDay(),now=today();
   const pick=el('input',{type:'date',max:now,'aria-label':'Day: '+nice(k)+'. Choose another day',onchange:e=>{const d=e.target.value;if(d&&d<=now){pday=d===now?null:d;psel=null;render();}}});pick.value=k;
   const find=el('input',{id:'pfind',type:'search',placeholder:'Find a name or city',autocomplete:'off',autocapitalize:'off',spellcheck:'false','aria-label':'Find a name or city',
     oninput:e=>{pfind=e.target.value;drawList();},onkeydown:e=>{if(e.key==='Enter') e.target.blur();}});find.value=pfind;
-  return [el('h1',{},'Who did you connect with?'),
+  return [el('h1',{class:'unseen'},'Who did you connect with?'),
     el('div',{class:'ptabs'},el('div',{},...PTABS.map(([id,word])=>el('button',{'aria-pressed':String(ptab===id),onclick:()=>{ptab=id;pfind='';psel=null;render();$('#main').scrollTop=0;}},word)))),
     el('div',{class:'prow'},find,el('label',{class:'pday'+(k!==now?' past':'')},k===now?'Today':k===addDays(now,-1)?'Yesterday':toDate(k).toLocaleDateString('en-GB',{day:'numeric',month:'short'}),pick)),
     el('div',{id:'plist'}),el('p',{class:'pmsg',id:'pmsg',role:'status'})];
@@ -899,12 +902,12 @@ function drawBar(){
 function personTile(p,k,city){
   const on=met(k,p.id),[cls,word]=stateOf(p),last=lastMet(p.id);
   return el('button',{class:'ptile'+(cls==='near'||on?' met':'')+(psel===p.id?' sel':''),'aria-pressed':String(on),'aria-label':p.name+', last connected: '+(last?dateOf(last)+', ':'')+word.toLowerCase(),onclick:()=>tapPerson(p)},
-    el('b',{},p.name),el('small',{},city&&p.city&&el('span',{},p.city),last&&el('span',{},dateOf(last)),el('span',{},word)));
+    el('b',{},p.name.replace(/-/g,'\u2011')),city&&p.city&&el('small',{},p.city),last&&el('small',{},shortDate(last)+' \u00b7 '+(last===today()?'today':daysBetween(last,today())+'d ago')));
 }
 function drawList(){
   const box=$('#plist');if(!box) return;
   const k=peopleDay(),plain=t=>t.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase(),q=plain(pfind.trim()),mine=PTABS.find(t=>t[0]===ptab)[2];
-  const groups=ppl.groups.filter(g=>q||mine(g.id)),out=groups.flatMap(g=>{
+  const groups=ppl.groups.filter(g=>q||mine.includes(g.id[0])),out=groups.flatMap(g=>{
     const a=ppl.people.filter(p=>p.group===g.id&&(!q||plain(p.name+' '+p.city).includes(q)));
     return a.length?[el('h2',{},g.name,el('span',{},a.filter(p=>stateOf(p)[0]==='near').length+' of '+a.length)),el('div',{class:'ptiles'},...a.map(p=>personTile(p,k,!!q)))]:[];
   });
